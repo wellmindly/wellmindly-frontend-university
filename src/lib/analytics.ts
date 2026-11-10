@@ -63,9 +63,9 @@ export interface UtmParams {
 
 declare global {
   interface Window {
-    dataLayer?: any[];
-    gtag?: (...args: any[]) => void;
-    clarity?: (...args: any[]) => void;
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+    clarity?: (...args: unknown[]) => void;
   }
 }
 
@@ -125,7 +125,7 @@ let broadcastChannel: BroadcastChannel | null = null;
 let gaLoaded = false;
 let gaScriptAppended = false;
 let currentGaId: string | null = null;
-let clarityLoaded = false;
+const clarityLoaded = false;
 
 const envGaId = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined;
 const envClarityId = import.meta.env.VITE_CLARITY_PROJECT_ID as string | undefined;
@@ -496,6 +496,7 @@ export function updateGa4Consent(analyticsGranted: boolean, adsGranted: boolean 
   });
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for API parity with the student app
 export function loadClarity(_projectId: string): void {
   // Microsoft Clarity is disabled by default on University platform to protect
   // institutional student aggregations, FERPA-boundary records, and under-18 users.

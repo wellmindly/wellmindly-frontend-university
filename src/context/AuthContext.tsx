@@ -2,7 +2,6 @@ import {
   createContext,
   useContext,
   useState,
-  useEffect,
   useCallback,
 } from 'react';
 import type { ReactNode } from 'react';
@@ -46,6 +45,23 @@ function isTokenExpired(token: string): boolean {
   }
 }
 
+function readStoredSession(): { token: string | null; user: User | null } {
+  const storedToken = localStorage.getItem(TOKEN_KEY);
+  const storedUser = localStorage.getItem(USER_KEY);
+
+  if (storedToken && storedUser && !isTokenExpired(storedToken)) {
+    try {
+      return { token: storedToken, user: JSON.parse(storedUser) as User };
+    } catch {
+      // Corrupt user blob: fall through and clear it.
+    }
+  }
+  // Clear stale / expired / corrupt data
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  return { token: null, user: null };
+}
+
 // ------- Provider -------
 
 interface AuthProviderProps {
@@ -53,26 +69,12 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // On mount, rehydrate auth state from localStorage
-  useEffect(() => {
-    const storedToken = localStorage.getItem(TOKEN_KEY);
-    const storedUser = localStorage.getItem(USER_KEY);
-
-    if (storedToken && storedUser && !isTokenExpired(storedToken)) {
-      setToken(storedToken);
-      setUser(JSON.parse(storedUser) as User);
-    } else {
-      // Clear stale / expired data
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-    }
-
-    setIsLoading(false);
-  }, []);
+  // Rehydrate auth state from localStorage synchronously on first render, so
+  // there is no signed-out frame before an effect would run.
+  const [initial] = useState(readStoredSession);
+  const [user, setUser] = useState<User | null>(initial.user);
+  const [token, setToken] = useState<string | null>(initial.token);
+  const isLoading = false;
 
   const loginSuccess = useCallback((newToken: string, newUser: User) => {
     localStorage.setItem(TOKEN_KEY, newToken);
@@ -102,6 +104,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
 // ------- Hook -------
 
+// eslint-disable-next-line react-refresh/only-export-components -- the hook belongs with its provider
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (context === undefined) {

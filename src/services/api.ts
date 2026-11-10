@@ -22,6 +22,32 @@ api.interceptors.request.use(
 );
 
 /**
+ * A 401 on an authenticated call means the stored session is no longer valid
+ * (token expired mid-session, revoked, or the signing secret rotated). The
+ * AuthContext only checks expiry on first load, so without this the dashboard
+ * kept rendering with a "Token has expired" error banner and no way forward
+ * except finding the logout icon. Clear the session and return to sign-in.
+ * `/auth/*` calls are excluded: a 401 there is a wrong password, which the
+ * login form reports itself.
+ */
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url: string = error?.config?.url ?? '';
+    const sentToken = !!error?.config?.headers?.Authorization;
+    if (status === 401 && sentToken && !url.startsWith('/auth/')) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (window.location.pathname !== '/login') {
+        window.location.replace('/login');
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+/**
  * Pull a displayable string out of an axios error. The API answers in two shapes:
  * the v1 routes and the global error handler send `{ error: { code, message } }`,
  * the older routes send `{ error: "text" }`. Rendering the object form directly

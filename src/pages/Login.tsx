@@ -2,7 +2,7 @@ import React, { useState, type FormEvent, type CSSProperties } from "react";
 import { Mail, Lock, Eye, EyeOff, ShieldCheck, GraduationCap, AlertCircle, CheckCircle2, Loader2, X, Building2 } from "lucide-react";
 import api, { apiErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
 type Role = "admin" | "university";
@@ -15,7 +15,10 @@ const ACCENT: Record<Role, string> = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Login() {
-  const [role, setRole] = useState<Role>("admin");
+  // This is the university portal, so the university tab is the default. It used to
+  // open on "Administrator", and a university admin who typed correct credentials
+  // without noticing the tab was refused with "Unauthorized role access".
+  const [role, setRole] = useState<Role>("university");
   const [mode, setMode] = useState<'login' | 'forgot-password'>('login');
   const [resetOtpSent, setResetOtpSent] = useState(false);
   const [email, setEmail] = useState("");
@@ -27,7 +30,7 @@ export function Login() {
   const [globalSuccess, setGlobalSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const { loginSuccess } = useAuth();
+  const { loginSuccess, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const clearGlobal = () => globalError && setGlobalError(null);
@@ -57,7 +60,7 @@ export function Login() {
     try {
       await api.post("/auth/forgot-password", { email });
       setResetOtpSent(true);
-    } catch (err: any) {
+    } catch (err) {
       setGlobalError(apiErrorMessage(err, "Failed to send reset code. Please try again."));
     } finally {
       setSubmitting(false);
@@ -93,7 +96,7 @@ export function Login() {
       setResetOtpSent(false);
       setOtp("");
       setPassword("");
-    } catch (err: any) {
+    } catch (err) {
       setGlobalError(apiErrorMessage(err, "Failed to reset password. Please try again."));
     } finally {
       setSubmitting(false);
@@ -103,6 +106,7 @@ export function Login() {
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setGlobalError(null);
+    setGlobalSuccess(null);
     
     if (mode === 'forgot-password') {
       if (!resetOtpSent) {
@@ -126,12 +130,18 @@ export function Login() {
       const { token, user } = response.data;
       loginSuccess(token, user);
       navigate('/dashboard'); // redirect on success
-    } catch (err: any) {
+    } catch (err) {
       setGlobalError(apiErrorMessage(err, "Incorrect or invalid credentials."));
     } finally {
       setSubmitting(false);
     }
   };
+
+  // "/" redirects here, so a signed-in admin opening the portal root would
+  // otherwise be asked to sign in again despite holding a valid session.
+  if (!isLoading && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const accentColor = ACCENT[role];
   const accentStyle = { "--accent": accentColor } as CSSProperties;
@@ -183,7 +193,7 @@ export function Login() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               role="alert"
-              className="absolute -top-16 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-lg shadow-red-100 backdrop-blur-md z-20"
+              className="absolute bottom-full mb-3 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-lg shadow-red-100 backdrop-blur-md z-20"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
@@ -209,7 +219,7 @@ export function Login() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               role="alert"
-              className="absolute -top-16 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100 backdrop-blur-md z-20"
+              className="absolute bottom-full mb-3 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100 backdrop-blur-md z-20"
             >
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -426,7 +436,7 @@ export function Login() {
             </motion.button>
 
             {/* Bottom Links */}
-            <div className="flex items-center justify-between pt-4 text-xs font-semibold text-slate-400">
+            <div className="flex items-center justify-between pt-2 text-xs font-semibold text-slate-400">
               {mode === 'forgot-password' ? (
                 <button
                   type="button"
@@ -437,7 +447,7 @@ export function Login() {
                     setErrors({});
                     setGlobalError(null);
                   }}
-                  className="transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                  className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
                 >
                   Back to Sign In
                 </button>
@@ -453,11 +463,18 @@ export function Login() {
                       setErrors({});
                       setGlobalError(null);
                     }}
-                    className="transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
                   >
                     Forgot password?
                   </button>
-                  <a href="#" className="transition-colors hover:text-slate-600">
+                  {/* Institutions request access through the partner form on the public site
+                      (frontend-student /university → POST /contacts/university). */}
+                  <a
+                    href="https://wellmindly.com/university"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600"
+                  >
                     Request access
                   </a>
                 </>

@@ -6,8 +6,6 @@ import {
   TrendingUp,
   ShieldAlert,
   LogOut,
-  Bell,
-  Settings,
   Compass,
   Download,
   Shield
@@ -91,6 +89,18 @@ export function UniversityDashboard() {
     typeof v === "number" && Number.isFinite(v) ? `${v}%` : EM_DASH;
 
   const hasMetrics = !!metrics && !metricsError;
+  // Small-cohort protection (see UniversityMetrics in types): below the threshold the
+  // API withholds every breakdown and sends clusterAverage as a placeholder 0. An
+  // older API build omits the flag, which reads as "not suppressed".
+  const minCohort = metrics?.minCohortSize ?? 5;
+  const suppressed = hasMetrics && metrics.suppressed === true;
+  const noStudents = hasMetrics && metrics.totalStudents === 0;
+  const suppressedMessage = noStudents
+    ? "No students are affiliated with your campus yet."
+    : `Not enough responses to show (fewer than ${minCohort} participating students).`;
+  // Coverage of a zero-student campus is undefined, not 0%.
+  const coverageRate = noStudents ? undefined : metrics?.participationRate;
+  const meanScore = suppressed ? undefined : metrics?.clusterAverage;
   const trend = metrics?.submissionTrend ?? [];
   const trendPeak = trend.reduce((m, p) => Math.max(m, p.count), 0);
   const quizzes = [...(metrics?.quizMetrics ?? [])].sort((a, b) => b.totalSubmissions - a.totalSubmissions);
@@ -149,7 +159,7 @@ export function UniversityDashboard() {
     doc.text("Enrolled Students: " + num(metrics?.totalStudents), 110, 67);
     doc.text(
       "Cohort Coverage / Active: " +
-        pct(metrics?.participationRate) +
+        pct(coverageRate) +
         " (" + num(metrics?.participatingStudents) + " active)",
       110,
       72
@@ -189,7 +199,7 @@ export function UniversityDashboard() {
     doc.rect(77, 131, 55, 30, "F");
     doc.setTextColor(15, 23, 42);
     doc.setFontSize(18);
-    doc.text(pct(metrics?.participationRate), 94, 144);
+    doc.text(pct(coverageRate), 94, 144);
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
     doc.text("Student Cohort Coverage", 83, 152);
@@ -199,10 +209,15 @@ export function UniversityDashboard() {
     doc.rect(140, 131, 55, 30, "F");
     doc.setTextColor(15, 23, 42);
     doc.setFontSize(18);
-    doc.text(num(metrics?.clusterAverage), 157, 144);
+    doc.text(num(meanScore), 157, 144);
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
     doc.text("Mean Assessment Score", 149, 152);
+    if (suppressed) {
+      // The API sends 0 as a placeholder here; say why the card is blank instead.
+      doc.setFontSize(6.5);
+      doc.text(`Hidden: fewer than ${minCohort} participants`, 146, 157);
+    }
 
     // Section 3: Severity Segmentation — illustrative. The stored classification
     // labels come from different instruments and cannot be tiered into one
@@ -270,7 +285,13 @@ export function UniversityDashboard() {
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
-    if (quizzes.length > 0) {
+    if (suppressed || !hasMetrics) {
+      doc.text(
+        "• " + (hasMetrics ? suppressedMessage : "Live figures were unavailable when this report was generated."),
+        15,
+        267
+      );
+    } else if (quizzes.length > 0) {
       quizzes.slice(0, 3).forEach((q, i) => {
         // Same scale caveat as the on-screen rows: omit the "of maxScore"
         // denominator when the stored mean is not on that scale.
@@ -282,6 +303,12 @@ export function UniversityDashboard() {
           267 + i * 5
         );
       });
+    } else if ((metrics?.totalSubmissions ?? 0) > 0) {
+      doc.text(
+        `• No single assessment has been taken by ${minCohort} or more students yet, so per-assessment figures are withheld.`,
+        15,
+        267
+      );
     } else {
       doc.text("• No assessments have been completed by this cohort yet.", 15, 267);
     }
@@ -360,19 +387,39 @@ export function UniversityDashboard() {
         </div>
       )}
 
+      {suppressed && (
+        <div
+          role="status"
+          className="bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 flex items-start gap-3"
+        >
+          <Shield className="h-4.5 w-4.5 text-teal-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-black text-slate-900">{suppressedMessage}</p>
+            <p className="text-[11px] font-semibold text-slate-500 mt-1 leading-relaxed">
+              To protect individual students, score breakdowns and daily activity appear once at
+              least {minCohort} students have completed an assessment. Headline counts are shown below.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
         {renderStatCard("Enrolled Students", num(metrics?.totalStudents), "Affiliated with your domain")}
         {renderStatCard(
           "Cohort Coverage",
-          pct(metrics?.participationRate),
-          `${num(metrics?.participatingStudents)} completed ≥1 assessment`,
+          pct(coverageRate),
+          noStudents
+            ? "No students enrolled yet"
+            : `${num(metrics?.participatingStudents)} completed ≥1 assessment`,
           "text-teal-600"
         )}
         {renderStatCard("Assessments Completed", num(metrics?.totalSubmissions), "Total submissions to date")}
         {renderStatCard(
           "Instruments Used",
-          hasMetrics ? num(quizzes.length) : EM_DASH,
-          "Distinct assessments taken"
+          hasMetrics && !suppressed ? num(quizzes.length) : EM_DASH,
+          suppressed
+            ? `Hidden below ${minCohort} participants`
+            : `Assessments with ≥${minCohort} participants`
         )}
       </div>
 
@@ -388,9 +435,13 @@ export function UniversityDashboard() {
             {metricsLoading && <p className="text-xs font-bold text-slate-300">Loading…</p>}
             {!metricsLoading && quizzes.length === 0 && (
               <p className="text-xs font-semibold text-slate-400">
-                {hasMetrics
-                  ? "No assessments have been completed by this cohort yet."
-                  : EM_DASH}
+                {!hasMetrics
+                  ? EM_DASH
+                  : suppressed
+                    ? suppressedMessage
+                    : metrics.totalSubmissions > 0
+                      ? `No single assessment has been taken by ${minCohort} or more students yet.`
+                      : "No assessments have been completed by this cohort yet."}
               </p>
             )}
             {quizzes.slice(0, 5).map((q) => {
@@ -421,7 +472,11 @@ export function UniversityDashboard() {
             {metricsLoading && <p className="text-xs font-bold text-slate-300">Loading…</p>}
             {!metricsLoading && trend.length === 0 && (
               <p className="text-xs font-semibold text-slate-400">
-                {hasMetrics ? "No submissions recorded yet." : EM_DASH}
+                {!hasMetrics
+                  ? EM_DASH
+                  : suppressed
+                    ? suppressedMessage
+                    : "No submissions recorded yet."}
               </p>
             )}
             {trend.slice(-6).map((p) =>
@@ -584,12 +639,17 @@ export function UniversityDashboard() {
           <h3 className="text-sm font-black text-slate-900">Weekly Engagement Trajectory</h3>
           <p className="text-[11px] text-slate-400 font-semibold mt-1">Anonymized touchpoint totals over the term</p>
         </div>
-        <div className="w-full h-72 relative flex items-end justify-between px-6 pb-8 border-b border-l border-slate-200">
-          <div className="absolute left-0 top-0 bottom-8 -ml-10 flex flex-col justify-between text-[10px] text-slate-400 font-bold">
+        {/* pl-10 reserves room for the y-axis labels inside the card; they used to sit
+            at -ml-10 and spill past the card edge on phones. The scale runs 100% → 0%
+            over the same span as the bars (top to pb-8), so the bottom label is 0%. */}
+        <div className="pl-10">
+        <div className="w-full h-72 relative flex items-end justify-between px-2 sm:px-6 pb-8 border-b border-l border-slate-200">
+          <div className="absolute left-0 top-0 bottom-8 -ml-10 w-9 flex flex-col justify-between items-end text-[10px] text-slate-400 font-bold leading-none">
             <span>100%</span>
             <span>75%</span>
             <span>50%</span>
             <span>25%</span>
+            <span>0%</span>
           </div>
           {currentChartData.map((height, i) => {
             const isHovered = hoveredBar === i;
@@ -615,11 +675,15 @@ export function UniversityDashboard() {
               </div>
             );
           })}
-          <div className="absolute left-0 right-0 -bottom-8 flex justify-between px-6 text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+          <div className="absolute left-0 right-0 bottom-0 h-7 flex items-start justify-between px-2 sm:px-6 pt-1.5 text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase sm:tracking-wider leading-tight">
             {chartWeeks.map((week, idx) => (
-              <span key={idx} className="w-[10%] text-center">{week}</span>
+              <span key={idx} className="w-[10%] text-center whitespace-nowrap">
+                <span className="sm:hidden">{week.replace("Week ", "W").replace("Current", "Now")}</span>
+                <span className="hidden sm:inline">{week}</span>
+              </span>
             ))}
           </div>
+        </div>
         </div>
       </div>
     </motion.div>
@@ -703,7 +767,7 @@ export function UniversityDashboard() {
           <button
             onClick={handleDownloadSampleReport}
             disabled={metricsLoading}
-            className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10"
+            className="min-h-11 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{metricsLoading ? "Preparing…" : "Download PDF (A4)"}</span>
@@ -738,26 +802,8 @@ export function UniversityDashboard() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="relative p-2 text-slate-400 hover:text-slate-600 transition-colors bg-slate-50 rounded-xl cursor-pointer"
-            aria-label="Notifications"
-          >
-            {/* No unread indicator: nothing in this portal produces notifications, so a
-                coloured dot would be asserting unread items that do not exist. */}
-            <Bell className="h-5 w-5" />
-          </motion.button>
-
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="p-2 text-slate-400 hover:text-slate-600 transition-colors bg-slate-50 rounded-xl cursor-pointer"
-            aria-label="Settings"
-          >
-            <Settings className="h-5 w-5" />
-          </motion.button>
-          
+          {/* Notifications and Settings buttons were removed: neither had a handler,
+              and this portal has no notification feed or settings page behind them. */}
           <div className="h-8 w-px bg-slate-200 mx-1 hidden sm:block" />
           
           <div className="flex items-center gap-3">
@@ -777,8 +823,9 @@ export function UniversityDashboard() {
               whileHover={{ scale: 1.1, color: "var(--color-teal-700)" }}
               whileTap={{ scale: 0.9 }}
               onClick={openConsentPreferences} 
-              className="p-2 text-slate-400 hover:text-teal-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
+              className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-teal-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
               title="Cookie & Privacy Preferences"
+              aria-label="Cookie and privacy preferences"
             >
               <Shield className="h-5 w-5" />
             </motion.button>
@@ -787,8 +834,9 @@ export function UniversityDashboard() {
               whileHover={{ scale: 1.1, color: "var(--color-red-600)" }}
               whileTap={{ scale: 0.9 }}
               onClick={logout} 
-              className="p-2 text-slate-400 hover:text-slate-600 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
+              className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-slate-600 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
               title="Logout"
+              aria-label="Log out"
             >
               <LogOut className="h-5 w-5" />
             </motion.button>
@@ -875,19 +923,19 @@ export function UniversityDashboard() {
                 <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200/60 rounded-xl p-1 shrink-0 self-start sm:self-auto">
                   <button 
                     onClick={() => setActiveTimeframe("month")}
-                    className={`px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "month" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
+                    className={`min-h-11 min-w-11 sm:min-h-0 px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "month" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
                   >
                     Month
                   </button>
                   <button 
                     onClick={() => setActiveTimeframe("quarter")}
-                    className={`px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "quarter" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
+                    className={`min-h-11 min-w-11 sm:min-h-0 px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "quarter" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
                   >
                     Quarter
                   </button>
                   <button 
                     onClick={() => setActiveTimeframe("ytd")}
-                    className={`px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "ytd" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
+                    className={`min-h-11 min-w-11 sm:min-h-0 px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "ytd" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
                   >
                     YTD
                   </button>
@@ -903,7 +951,7 @@ export function UniversityDashboard() {
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id)}
-                    className={`px-3.5 py-2 rounded-xl text-[11px] font-black shrink-0 cursor-pointer border-none ${
+                    className={`min-h-11 px-3.5 py-2 rounded-xl text-[11px] font-black shrink-0 cursor-pointer border-none ${
                       active ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-500"
                     }`}
                   >

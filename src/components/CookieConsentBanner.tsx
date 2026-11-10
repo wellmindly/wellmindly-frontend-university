@@ -10,23 +10,17 @@ import {
 
 export function CookieConsentBanner() {
   const [, setConsent] = useState<ConsentRecord | null>(null);
-  const [showBanner, setShowBanner] = useState(false);
+  // Read the stored choice during the first render rather than in an effect.
+  const [showBanner, setShowBanner] = useState(() => !getConsent());
   const [showModal, setShowModal] = useState(false);
-  const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(
+    () => getConsent()?.categories.analytics ?? false
+  );
 
   const modalRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    const existing = getConsent();
-    if (existing) {
-      setConsent(existing);
-      setAnalyticsEnabled(existing.categories.analytics);
-      setShowBanner(false);
-    } else {
-      setShowBanner(true);
-    }
-
     const handleOpenPreferences = () => {
       const current = getConsent();
       if (current) {
@@ -113,7 +107,7 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={() => setShowModal(true)}
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5">
                     <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -123,14 +117,14 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleRejectAll}
-                  className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 cursor-pointer"
                 >
                   Reject Optional
                 </button>
                 <button
                   type="button"
                   onClick={handleAcceptAll}
-                  className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer"
                 >
                   Accept All
                 </button>
@@ -163,7 +157,7 @@ export function CookieConsentBanner() {
                 type="button"
                 onClick={() => setShowModal(false)}
                 aria-label="Close preferences"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -221,14 +215,14 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleRejectAll}
-                  className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
                 >
                   Reject Optional
                 </button>
                 <button
                   type="button"
                   onClick={handleSavePreferences}
-                  className="rounded-xl bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 rounded-xl bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer"
                 >
                   Save Choices
                 </button>
