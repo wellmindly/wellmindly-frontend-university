@@ -1,24 +1,15 @@
 import React, { useState, type FormEvent, type CSSProperties } from "react";
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, GraduationCap, AlertCircle, CheckCircle2, Loader2, X, Building2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2 } from "lucide-react";
 import api, { apiErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { Navigate, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
-type Role = "admin" | "university";
-
-const ACCENT: Record<Role, string> = {
-  admin: "var(--accent-admin)",
-  university: "var(--accent-university)",
-};
+const ACCENT = "var(--accent-university)";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Login() {
-  // This is the university portal, so the university tab is the default. It used to
-  // open on "Administrator", and a university admin who typed correct credentials
-  // without noticing the tab was refused with "Unauthorized role access".
-  const [role, setRole] = useState<Role>("university");
   const [mode, setMode] = useState<'login' | 'forgot-password'>('login');
   const [resetOtpSent, setResetOtpSent] = useState(false);
   const [email, setEmail] = useState("");
@@ -88,7 +79,7 @@ export function Login() {
         email, 
         otp, 
         newPassword: password, 
-        role: role === 'admin' ? 'ADMIN' : 'UNIVERSITY' 
+        role: 'UNIVERSITY'
       });
       setGlobalError(null);
       setGlobalSuccess("Password has been reset successfully! Please sign in with your new password.");
@@ -124,7 +115,7 @@ export function Login() {
       const response = await api.post("/auth/login", {
         email,
         password,
-        role: role === 'admin' ? 'ADMIN' : 'UNIVERSITY'
+        role: 'UNIVERSITY'
       });
       
       const { token, user } = response.data;
@@ -143,7 +134,7 @@ export function Login() {
     return <Navigate to="/dashboard" replace />;
   }
 
-  const accentColor = ACCENT[role];
+  const accentColor = ACCENT;
   const accentStyle = { "--accent": accentColor } as CSSProperties;
 
   return (
@@ -251,7 +242,7 @@ export function Login() {
           {/* Header */}
           <div className="mb-8 flex items-center gap-4">
             <motion.div
-              animate={{ rotate: role === "admin" ? 0 : 360 }}
+              animate={{ rotate: 360 }}
               transition={{ type: "spring", stiffness: 100, damping: 15 }}
               className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50 shadow-inner"
               style={{ 
@@ -259,11 +250,7 @@ export function Login() {
                 boxShadow: `0 8px 20px -8px color-mix(in oklch, ${accentColor} 40%, transparent)`
               }}
             >
-              {role === "admin" ? (
-                <ShieldCheck className="h-6 w-6 text-slate-800" style={{ color: accentColor }} />
-              ) : (
-                <Building2 className="h-6 w-6 text-slate-800" style={{ color: accentColor }} />
-              )}
+              <Building2 className="h-6 w-6 text-slate-800" style={{ color: accentColor }} />
             </motion.div>
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-900 leading-none">
@@ -271,49 +258,6 @@ export function Login() {
               </h1>
               <p className="text-xs text-slate-500 mt-1.5 font-medium">Secure portal authentication</p>
             </div>
-          </div>
-
-          {/* Role switcher */}
-          <div
-            role="tablist"
-            aria-label="Access type"
-            className="relative mb-8 grid grid-cols-2 gap-1 rounded-2xl border border-slate-100 bg-slate-100/60 p-1.5"
-          >
-            {/* Animated background bubble */}
-            <motion.div
-              className="absolute inset-y-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-xl bg-white border border-slate-200/40 shadow-sm"
-              layout
-              transition={{ type: "spring", stiffness: 220, damping: 25 }}
-              style={{
-                left: role === "admin" ? "0.375rem" : "calc(50% + 0.125rem)",
-                boxShadow: `0 4px 14px -4px color-mix(in oklch, ${accentColor} 25%, transparent)`,
-                borderColor: `color-mix(in oklch, ${accentColor} 20%, transparent)`
-              }}
-            />
-            
-            {[
-              { id: "admin" as Role, label: "Administrator", Icon: ShieldCheck },
-              { id: "university" as Role, label: "University Portal", Icon: GraduationCap },
-            ].map(({ id, label, Icon }) => {
-              const active = role === id;
-              return (
-                <button
-                  key={id}
-                  role="tab"
-                  type="button"
-                  aria-selected={active}
-                  onClick={() => {
-                    setRole(id);
-                    clearGlobal();
-                  }}
-                  className="relative z-10 flex items-center justify-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none cursor-pointer"
-                  style={{ color: active ? accentColor : "var(--color-slate-500)" }}
-                >
-                  <Icon className="h-4.5 w-4.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
