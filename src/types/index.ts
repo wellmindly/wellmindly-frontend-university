@@ -19,14 +19,20 @@ export interface AuthResponse {
  * Anonymous aggregates scoped to the caller's `universityId`. The endpoint never
  * returns a student id, name, email, individual answer, check-in or chat log.
  *
- * Small-cohort protection (k = `minCohortSize`, currently 5):
- * - When fewer than k students have participated, `suppressed` is true and
- *   `classificationDistribution`, `quizMetrics` and `submissionTrend` are empty and
+ * Small-cohort protection (k = `minCohortSize`, currently 10): nothing is returned
+ * that describes fewer than k students.
+ * - When fewer than k students have participated, `suppressed` is true,
+ *   `classificationDistribution`, `quizMetrics` and `submissionTrend` are empty,
+ *   `totalSubmissions`, `participatingStudents` and `participationRate` are null, and
  *   `clusterAverage` is 0. That 0 is a placeholder, not a measurement: never show it.
- *   Headline counts (`totalStudents`, `participatingStudents`, `participationRate`,
- *   `totalSubmissions`) are still sent.
- * - Even when not suppressed, a quiz taken by fewer than k distinct students is
- *   left out of `quizMetrics`, so the list can be shorter than the set of quizzes taken.
+ * - `null` means "fewer than k, hidden", not zero. `totalStudents` is null when the
+ *   campus has fewer than k students; only a literal 0 means "no students".
+ *   `participatingStudents` and `participationRate` are also null when the students
+ *   who have not participated number 1 to k-1 (the difference would expose them).
+ * - Score bands with fewer than k students are merged into one band labelled
+ *   "Other (grouped to protect privacy)".
+ * - A quiz taken by fewer than k distinct students is left out of `quizMetrics`, so
+ *   the list can be shorter than the set of quizzes taken.
  * - A university with no students gets `suppressed: true` and zeros everywhere.
  */
 export interface UniversityQuizMetric {
@@ -48,18 +54,26 @@ export interface UniversityMetrics {
    * participated. Optional only so an older API build (which omits it) reads as false.
    */
   suppressed?: boolean;
-  /** Participation threshold below which breakdowns are suppressed (currently 5). */
+  /** Participation threshold below which breakdowns are suppressed (currently 10). */
   minCohortSize?: number;
-  totalStudents: number;
-  participatingStudents?: number;
-  participationRate?: number;
-  totalSubmissions: number;
+  /** null when fewer than `minCohortSize` students are enrolled (hidden, not zero). */
+  totalStudents: number | null;
+  /** null when hidden (see above). */
+  participatingStudents?: number | null;
+  /** null when hidden (see above). */
+  participationRate?: number | null;
+  /** null when `suppressed`. */
+  totalSubmissions: number | null;
   /** 0 when `suppressed`; do not display in that case. */
   clusterAverage: number;
   /** Plain band labels such as "Steady" (never raw stored JSON). Empty when suppressed. */
   classificationDistribution: { label: string; count: number; percentage: number }[];
   /** Empty when suppressed; omits quizzes with fewer than `minCohortSize` students. */
   quizMetrics: UniversityQuizMetric[];
-  /** Days with at least one submission (UTC). Empty when suppressed. */
+  /**
+   * Submissions per bucket, oldest first. Buckets are weeks (`date` is the Monday, UTC)
+   * and are merged forward until each covers at least `minCohortSize` students, so a
+   * bucket can span more than one week. Empty when suppressed.
+   */
   submissionTrend: { date: string; count: number }[];
 }
