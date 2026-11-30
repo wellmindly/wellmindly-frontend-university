@@ -1,46 +1,66 @@
-# CLAUDE.md
+# CLAUDE.md - WellMindly University Portal
 
-**Quick-start guide for Claude Code - Complete details in linked docs**
+Partner-university SPA for university.wellmindly.com. University staff see anonymous campus aggregates only.
+Cross-repo rules (branch + draft PR, never push to `main`, test DB and dummy keys only): `../wellmindly-workspace/CLAUDE.md`.
+Super admins use admin.wellmindly.com (`wellmindly-admin`). This portal has no admin sign-in.
 
----
+## Stack
+React 19, TypeScript ~6, Vite 8, Tailwind v4 (`@tailwindcss/vite`, CSS-first in `src/index.css`), react-router-dom 7,
+axios, framer-motion, jspdf (PDF report, loaded on demand), jwt-decode, lucide-react. ESLint 10 flat config. No test runner.
 
-## Project Overview
-
-Application for See README
-
-**Tech Stack**: Unknown
-
----
-
-## Session Start Protocol ⚡
-
-**MANDATORY** at start of each session:
-
+## Commands
 ```bash
-# Load essential docs (~800 tokens - 2 min read)
-✓ .claude/COMMON_MISTAKES.md      # ⚠️ CRITICAL - Read FIRST
-✓ .claude/QUICK_START.md          # Essential commands
-✓ .claude/ARCHITECTURE_MAP.md     # File locations
+npm ci
+cp .env.example .env        # do this first, see Gotchas
+npm run dev                 # http://localhost:5176 (strictPort)
+npm run build               # tsc -b && vite build -> dist/
+npm run lint                # eslint .
+npm run preview
 ```
+Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:5000/api`).
 
-**At task completion:**
-- Create completion doc in `.claude/completions/YYYY-MM-DD-task-name.md`
-- Move session file to `.claude/sessions/archive/` (if created)
+## Structure
+- `src/App.tsx`: `/login`, `/dashboard` (ProtectedRoute, role UNIVERSITY only), `/` -> `/login`, anything else -> `/`.
+- `src/pages/Login.tsx`: university sign-in and emailed-code password reset. Sends `role: 'UNIVERSITY'` to `/auth/login` and `/auth/reset-password`.
+- `src/pages/UniversityDashboard.tsx`: Campus Overview is the only live tab (`GET /university/metrics`). Landscape, Early Warning,
+  Engagement and Outcomes are layouts badged "Sample", and PDF sections 3-4 are illustrative. Keep those badges.
+- `src/services/api.ts`: axios; base is `VITE_API_URL` normalised to end in `/api`. A 401 on an authenticated call outside `/auth/`
+  clears the session and redirects to `/login`. Use `apiErrorMessage()` for error text.
+- `src/context/AuthContext.tsx`: session in `localStorage` (`token`, `user`); JWT expiry is checked on load.
+- `src/components/ProtectedRoute.tsx`: role gate; other roles see a 403 page.
+- `src/types/index.ts`: API shapes, including the small-cohort contract (`suppressed`, `minCohortSize`, nullable fields).
+- `src/lib/analytics.ts`, `AnalyticsTracker.tsx`, `CookieConsentBanner.tsx`: consent-gated GA4 and Clarity.
+- Not imported: `src/App.css`, `src/assets/*`, `tailwind.config.js` (Tailwind v4 reads `src/index.css`). Check before deleting.
 
-**⚠️ NEVER auto-load:**
-- Files in `.claude/completions/` (0 token cost)
-- Files in `.claude/sessions/` (0 token cost)
-- Files in `docs/archive/` (0 token cost)
+## Data-protection rules (binding)
+- Universities see aggregates for cohorts of at least 10 students. The backend enforces this (`MIN_COHORT_SIZE = 10` in
+  `wellmindly-backend` `src/routes/university.ts`) and returns `null` for any value that would describe fewer students.
+- `null` means hidden, not zero. Show it as "Hidden: fewer than 10 students" (`hiddenCaption`). When `suppressed` is true, show the
+  "not enough responses" state and never display `clusterAverage`.
+- Never add a view, export, tooltip, drill-down or table of individual students: no names, emails, per-student rows,
+  single-student scores, min/max scores or check-in and chat content.
+- No cohort filters unless the server applies the same suppression to the filtered result.
+- Copy must stay true for the aggregates-only promise. Do not describe any sample figure as this campus's data.
 
----
+## Deploy
+- `.github/workflows/deploy.yml`: push to `main` (or manual dispatch) -> Node 20, `npm ci`, `npm run build` with
+  `VITE_API_URL` from a repo secret, then AWS credentials via GitHub OIDC role `wellmindly-deploy-university`
+  (`arn:aws:iam::483591406664:role/wellmindly-deploy-university`, ap-south-1).
+- S3 sync to `university.wellmindly.com`: hashed `assets/` are immutable for a year; HTML is `no-cache`; `--delete` for the rest.
+  Then CloudFront invalidation `/*` on distribution `E36RHEZKOKXO07`.
+- A merge to `main` is a production deploy.
+- `.github/workflows/ci.yml` runs `npm run build` and `npm run lint` on every pull request. Run both locally before pushing.
 
-## Quick Start Commands
+## Env vars (build time, `import.meta.env`)
+- `VITE_API_URL` (`src/services/api.ts`): unset in dev falls back to `http://localhost:5000/api`. Unset in a production build
+  falls back to `https://api.wellmindly.com/api`.
+- `VITE_GA_MEASUREMENT_ID`, `VITE_CLARITY_PROJECT_ID` (`src/lib/analytics.ts`): leave blank in dev.
+- Every `VITE_*` value is public in the bundle. Never put secrets in them.
 
-```bash
-# Add your common commands here
-```
-
----
-
-**Last Updated**: 2026-08-29
-**Optimized with**: [Claude Token Optimizer](https://github.com/nadimtuhin/claude-token-optimizer)
+## Gotchas
+- Create `.env` before local work so the app talks to your local backend, not production.
+- Ports: 5174 is the counselor portal, 5175 is auraflow, this app is 5176.
+- Login rejects passwords under 8 characters before calling the API.
+- jsPDF is loaded with a dynamic `import("jspdf")` in `handleDownloadSampleReport` (UniversityDashboard.tsx). Keep it lazy so it stays out of the main chunk.
+- Copy rules: avoid journey, wellness, mental health, resilience, transform, empower.
+- Never use personal emails, real passwords or demo credentials in code, docs or PR text.
