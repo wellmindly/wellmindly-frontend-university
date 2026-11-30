@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { openConsentPreferences } from "../lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
-import { jsPDF } from "jspdf";
 import api, { apiErrorMessage } from "../services/api";
 import type { UniversityMetrics } from "../types";
 
@@ -26,6 +25,9 @@ const ILLUSTRATIVE_TABS = ["landscape", "warning", "engagement", "outcomes"] as 
 
 /** A dash, not a zero: an empty fetch must not read as a real measurement of nothing. */
 const EM_DASH = "—";
+
+/** A value the API withheld (null) because it describes fewer than the minimum cohort. */
+const HIDDEN = "Hidden";
 
 export function UniversityDashboard() {
   const { user, logout } = useAuth();
@@ -83,16 +85,19 @@ export function UniversityDashboard() {
     metrics?.university?.name ||
     (user?.universityDomain ? user.universityDomain.split(".")[0].replace(/^./, (c) => c.toUpperCase()) + " University" : "Your campus");
 
+  // null is the API's "fewer than the minimum cohort, withheld"; undefined is "no data
+  // yet" (loading or failed). They are shown differently so a hidden figure is not
+  // mistaken for a missing one.
   const num = (v: number | undefined | null) =>
-    typeof v === "number" && Number.isFinite(v) ? v.toLocaleString() : EM_DASH;
+    v === null ? HIDDEN : typeof v === "number" && Number.isFinite(v) ? v.toLocaleString() : EM_DASH;
   const pct = (v: number | undefined | null) =>
-    typeof v === "number" && Number.isFinite(v) ? `${v}%` : EM_DASH;
+    v === null ? HIDDEN : typeof v === "number" && Number.isFinite(v) ? `${v}%` : EM_DASH;
 
   const hasMetrics = !!metrics && !metricsError;
   // Small-cohort protection (see UniversityMetrics in types): below the threshold the
   // API withholds every breakdown and sends clusterAverage as a placeholder 0. An
   // older API build omits the flag, which reads as "not suppressed".
-  const minCohort = metrics?.minCohortSize ?? 5;
+  const minCohort = metrics?.minCohortSize ?? 10;
   const suppressed = hasMetrics && metrics.suppressed === true;
   const noStudents = hasMetrics && metrics.totalStudents === 0;
   const suppressedMessage = noStudents
@@ -103,10 +108,13 @@ export function UniversityDashboard() {
   const meanScore = suppressed ? undefined : metrics?.clusterAverage;
   const trend = metrics?.submissionTrend ?? [];
   const trendPeak = trend.reduce((m, p) => Math.max(m, p.count), 0);
+  const hiddenCaption = `Hidden: fewer than ${minCohort} students`;
   const quizzes = [...(metrics?.quizMetrics ?? [])].sort((a, b) => b.totalSubmissions - a.totalSubmissions);
 
   // PDF Download Handler
-  const handleDownloadSampleReport = () => {
+  const handleDownloadSampleReport = async () => {
+    // Loaded on demand: jsPDF is large and only needed when a report is requested.
+    const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({
       orientation: "portrait",
       unit: "mm",
@@ -156,11 +164,16 @@ export function UniversityDashboard() {
       67
     );
     doc.text("License Type: Campus-Wide Beta", 20, 72);
-    doc.text("Enrolled Students: " + num(metrics?.totalStudents), 110, 67);
+    doc.text(
+      "Enrolled Students: " + (metrics?.totalStudents === null ? `Hidden (fewer than ${minCohort} students)` : num(metrics?.totalStudents)),
+      110,
+      67
+    );
     doc.text(
       "Cohort Coverage / Active: " +
-        pct(coverageRate) +
-        " (" + num(metrics?.participatingStudents) + " active)",
+        (coverageRate === null || metrics?.participatingStudents === null
+          ? `Hidden (fewer than ${minCohort} students)`
+          : pct(coverageRate) + " (" + num(metrics?.participatingStudents) + " active)"),
       110,
       72
     );
@@ -193,6 +206,10 @@ export function UniversityDashboard() {
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
     doc.text("Assessments Completed", 21, 152);
+    if (metrics?.totalSubmissions === null) {
+      doc.setFontSize(6.5);
+      doc.text(`Hidden: fewer than ${minCohort} students`, 21, 157);
+    }
 
     // Draw engagement card
     doc.setFillColor(241, 245, 249);
@@ -203,6 +220,10 @@ export function UniversityDashboard() {
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
     doc.text("Student Cohort Coverage", 83, 152);
+    if (coverageRate === null) {
+      doc.setFontSize(6.5);
+      doc.text(`Hidden: fewer than ${minCohort} students`, 83, 157);
+    }
 
     // Draw referral card
     doc.setFillColor(241, 245, 249);
@@ -396,29 +417,40 @@ export function UniversityDashboard() {
           <div>
             <p className="text-xs font-black text-slate-900">{suppressedMessage}</p>
             <p className="text-[11px] font-semibold text-slate-500 mt-1 leading-relaxed">
-              To protect individual students, score breakdowns and daily activity appear once at
-              least {minCohort} students have completed an assessment. Headline counts are shown below.
+              To protect individual students, score breakdowns and weekly activity appear once at
+              least {minCohort} students have completed an assessment. Any count that describes
+              fewer than {minCohort} students is hidden.
             </p>
           </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-        {renderStatCard("Enrolled Students", num(metrics?.totalStudents), "Affiliated with your domain")}
+        {renderStatCard(
+          "Enrolled Students",
+          num(metrics?.totalStudents),
+          metrics?.totalStudents === null ? hiddenCaption : "Affiliated with your domain"
+        )}
         {renderStatCard(
           "Cohort Coverage",
           pct(coverageRate),
           noStudents
             ? "No students enrolled yet"
-            : `${num(metrics?.participatingStudents)} completed ≥1 assessment`,
+            : coverageRate === null || metrics?.participatingStudents === null
+              ? hiddenCaption
+              : `${num(metrics?.participatingStudents)} completed ≥1 assessment`,
           "text-teal-600"
         )}
-        {renderStatCard("Assessments Completed", num(metrics?.totalSubmissions), "Total submissions to date")}
+        {renderStatCard(
+          "Assessments Completed",
+          num(metrics?.totalSubmissions),
+          metrics?.totalSubmissions === null ? hiddenCaption : "Total submissions to date"
+        )}
         {renderStatCard(
           "Instruments Used",
-          hasMetrics && !suppressed ? num(quizzes.length) : EM_DASH,
+          hasMetrics ? (suppressed ? HIDDEN : num(quizzes.length)) : EM_DASH,
           suppressed
-            ? `Hidden below ${minCohort} participants`
+            ? `Hidden: fewer than ${minCohort} participants`
             : `Assessments with ≥${minCohort} participants`
         )}
       </div>
@@ -439,7 +471,7 @@ export function UniversityDashboard() {
                   ? EM_DASH
                   : suppressed
                     ? suppressedMessage
-                    : metrics.totalSubmissions > 0
+                    : (metrics.totalSubmissions ?? 0) > 0
                       ? `No single assessment has been taken by ${minCohort} or more students yet.`
                       : "No assessments have been completed by this cohort yet."}
               </p>
@@ -465,7 +497,7 @@ export function UniversityDashboard() {
           <div>
             <h3 className="text-sm font-black text-slate-900">Submission Volume</h3>
             <p className="text-[11px] text-slate-400 font-semibold mt-1">
-              Assessments completed per day · counts, not wellbeing scores
+              Assessments completed per week · counts, not wellbeing scores
             </p>
           </div>
           <div className="space-y-4">
@@ -481,10 +513,11 @@ export function UniversityDashboard() {
             )}
             {trend.slice(-6).map((p) =>
               renderProgressBar(
-                new Date(p.date + "T00:00:00").toLocaleDateString(undefined, {
-                  day: "numeric",
-                  month: "short",
-                }),
+                "Week of " +
+                  new Date(p.date + "T00:00:00").toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                  }),
                 trendPeak > 0 ? Math.round((p.count / trendPeak) * 100) : 0,
                 "bg-indigo-500",
                 `${p.count}`

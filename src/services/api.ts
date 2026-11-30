@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-let rawApiUrl = import.meta.env.VITE_API_URL || 'https://api.wellmindly.com/api';
+// Dev builds talk to a local backend unless VITE_API_URL says otherwise, so a fresh
+// checkout never signs in against production by accident.
+let rawApiUrl: string =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? 'https://api.wellmindly.com/api' : 'http://localhost:5000/api');
 if (rawApiUrl.endsWith('/')) rawApiUrl = rawApiUrl.slice(0, -1);
 if (!rawApiUrl.endsWith('/api')) rawApiUrl += '/api';
 
