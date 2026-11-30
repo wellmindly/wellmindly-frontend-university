@@ -61,6 +61,6 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - Create `.env` before local work so the app talks to your local backend, not production.
 - Ports: 5174 is the counselor portal, 5175 is auraflow, this app is 5176.
 - Login rejects passwords under 8 characters before calling the API.
-- jsPDF is a dynamic import in the Reports tab. Keep it lazy.
+- jsPDF is loaded with a dynamic `import("jspdf")` in `handleDownloadSampleReport` (UniversityDashboard.tsx). Keep it lazy so it stays out of the main chunk.
 - Copy rules: avoid journey, wellness, mental health, resilience, transform, empower.
 - Never use personal emails, real passwords or demo credentials in code, docs or PR text.
