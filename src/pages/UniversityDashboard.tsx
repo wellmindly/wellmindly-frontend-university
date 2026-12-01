@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   Building2,
@@ -40,7 +40,11 @@ export function UniversityDashboard() {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'previews' | 'reports'>('overview');
   const [previewTab, setPreviewTab] = useState<PreviewId | null>(null);
-  const shownPreviewRef = useRef<PreviewId | null>(null);
+  // Opening a preview unmounts the card that had focus: focus the back button on mount, and on
+  // going back focus the card that was opened. Callback refs run on mount, so this also holds
+  // when the transition animation delays the new content.
+  const [returnFocusTo, setReturnFocusTo] = useState<PreviewId | null>(null);
+  const focusOnMount = useCallback((el: HTMLElement | null) => el?.focus(), []);
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
   const [activeTimeframe, setActiveTimeframe] = useState<"month" | "quarter" | "ytd">("month");
 
@@ -143,16 +147,6 @@ export function UniversityDashboard() {
     const active = tabStripRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
     active?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [activeTab]);
-
-  // Opening a preview replaces the card that had focus; put focus on the back button, and
-  // return it to the card that was opened when going back to the index.
-  useEffect(() => {
-    const opened = shownPreviewRef.current;
-    shownPreviewRef.current = activeTab === 'previews' ? previewTab : null;
-    if (activeTab !== 'previews') return;
-    if (previewTab) document.querySelector<HTMLElement>('[data-preview-back]')?.focus();
-    else if (opened) document.querySelector<HTMLElement>(`[data-preview-card="${opened}"]`)?.focus();
-  }, [activeTab, previewTab]);
 
   // PDF Download Handler
   const handleDownloadReport = async (mode: "live" | "sample") => {
@@ -417,6 +411,7 @@ export function UniversityDashboard() {
   const selectTab = (id: typeof activeTab) => {
     setActiveTab(id);
     setPreviewTab(null);
+    setReturnFocusTo(null);
   };
 
   const renderPreviewsIndex = () => (
@@ -447,7 +442,7 @@ export function UniversityDashboard() {
             <li key={item.id}>
               <button
                 type="button"
-                data-preview-card={item.id}
+                ref={returnFocusTo === item.id ? focusOnMount : undefined}
                 onClick={() => setPreviewTab(item.id)}
                 className="w-full min-h-11 text-left bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-teal-200 transition cursor-pointer flex items-start gap-4"
               >
@@ -1128,8 +1123,8 @@ export function UniversityDashboard() {
                   <div key={`preview-${previewTab}`} className="space-y-4">
                     <button
                       type="button"
-                      data-preview-back
-                      onClick={() => setPreviewTab(null)}
+                      ref={focusOnMount}
+                      onClick={() => { setReturnFocusTo(previewTab); setPreviewTab(null); }}
                       className="min-h-11 inline-flex items-center gap-2 text-xs font-bold text-teal-700 hover:underline bg-transparent border-none cursor-pointer p-0"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All previews
