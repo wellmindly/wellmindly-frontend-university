@@ -14,6 +14,7 @@ import { openConsentPreferences } from "../lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
 import api, { apiErrorMessage } from "../services/api";
 import type { UniversityMetrics } from "../types";
+import { usePageTitle } from '../lib/usePageTitle';
 
 /**
  * Tabs whose figures have no source in the database yet. They are laid out but
@@ -30,6 +31,7 @@ const EM_DASH = "—";
 const HIDDEN = "Hidden";
 
 export function UniversityDashboard() {
+  usePageTitle('Dashboard');
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'landscape' | 'warning' | 'engagement' | 'outcomes' | 'reports'>('overview');
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);

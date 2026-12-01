@@ -4,12 +4,14 @@ import api, { apiErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { Navigate, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { usePageTitle } from '../lib/usePageTitle';
 
 const ACCENT = "var(--accent-university)";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Login() {
+  usePageTitle('Sign in');
   const [mode, setMode] = useState<'login' | 'forgot-password'>('login');
   const [resetOtpSent, setResetOtpSent] = useState(false);
   const [email, setEmail] = useState("");
