@@ -140,7 +140,7 @@ export function Login() {
   const accentStyle = { "--accent": accentColor } as CSSProperties;
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 overflow-hidden font-sans">
+    <main className="relative flex min-h-screen items-start justify-center bg-slate-50 px-4 pt-6 pb-12 overflow-hidden font-sans [@media(min-height:700px)]:items-center [@media(min-height:700px)]:py-12">
       
       {/* Premium Floating Ambient Light Circles */}
       <motion.div 
@@ -236,13 +236,13 @@ export function Login() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           style={accentStyle}
-          className="relative rounded-3xl border border-slate-200/80 bg-white/90 p-8 shadow-2xl shadow-slate-200/80 backdrop-blur-md overflow-hidden"
+          className="relative rounded-3xl border border-slate-200/80 bg-white/90 p-8 [@media(max-height:699px)]:p-5 shadow-2xl shadow-slate-200/80 backdrop-blur-md overflow-hidden"
         >
           {/* Subtle gradient glowing corner */}
           <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-indigo-500/5 to-teal-500/5 blur-xl pointer-events-none rounded-full" />
 
           {/* Header */}
-          <div className="mb-8 flex items-center gap-4">
+          <div className="mb-8 [@media(max-height:699px)]:mb-4 flex items-center gap-4">
             <motion.div
               animate={{ rotate: 360 }}
               transition={{ type: "spring", stiffness: 100, damping: 15 }}
@@ -258,11 +258,11 @@ export function Login() {
               <h1 className="text-xl font-black tracking-tight text-slate-900 leading-none">
                 Enterprise Access
               </h1>
-              <p className="text-xs text-slate-500 mt-1.5 font-medium">Secure portal authentication</p>
+              <p className="text-xs text-slate-500 mt-1.5 font-medium [@media(max-height:699px)]:hidden">Secure portal authentication</p>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-5 [@media(max-height:699px)]:space-y-3">
             
             {/* Email Field */}
             <Field
