@@ -8,7 +8,9 @@ import {
   LogOut,
   Compass,
   Download,
-  Shield
+  Shield,
+  Eye,
+  ArrowLeft
 } from "lucide-react";
 import { openConsentPreferences } from "../lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,7 +24,10 @@ import { usePageTitle } from '../lib/usePageTitle';
  * campus's data would be a misrepresentation — see tasks/BUGS.md B-156.
  * `overview` is the only tab wired to real aggregates.
  */
-const ILLUSTRATIVE_TABS = ["landscape", "warning", "engagement", "outcomes"] as const;
+const ILLUSTRATIVE_TABS = ["previews"] as const;
+
+/** The four sample pages, reachable only from the single Previews entry. */
+type PreviewId = "landscape" | "warning" | "engagement" | "outcomes";
 
 /** A dash, not a zero: an empty fetch must not read as a real measurement of nothing. */
 const EM_DASH = "—";
@@ -33,7 +38,8 @@ const HIDDEN = "Hidden";
 export function UniversityDashboard() {
   usePageTitle('Dashboard');
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'landscape' | 'warning' | 'engagement' | 'outcomes' | 'reports'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'previews' | 'reports'>('overview');
+  const [previewTab, setPreviewTab] = useState<PreviewId | null>(null);
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
   const [activeTimeframe, setActiveTimeframe] = useState<"month" | "quarter" | "ytd">("month");
 
@@ -75,11 +81,15 @@ export function UniversityDashboard() {
   // Sidebar Menu Config
   const menuItems = [
     { id: 'overview' as const, label: 'Campus Overview', icon: Building2 },
-    { id: 'landscape' as const, label: 'Emotional Landscape', icon: Activity },
-    { id: 'warning' as const, label: 'Early Warning', icon: ShieldAlert },
-    { id: 'engagement' as const, label: 'Engagement & Coverage', icon: TrendingUp },
-    { id: 'outcomes' as const, label: 'Outcomes & ROI', icon: Compass },
+    { id: 'previews' as const, label: 'Previews', icon: Eye },
     { id: 'reports' as const, label: 'Reports', icon: Download },
+  ];
+
+  const previewItems = [
+    { id: 'landscape' as const, label: 'Emotional Landscape', icon: Activity, blurb: 'Themes and pressure periods across a term.' },
+    { id: 'warning' as const, label: 'Early Warning', icon: ShieldAlert, blurb: 'Cohort-level trends that may need attention.' },
+    { id: 'engagement' as const, label: 'Engagement & Coverage', icon: TrendingUp, blurb: 'How widely and how often students use the service.' },
+    { id: 'outcomes' as const, label: 'Outcomes & ROI', icon: Compass, blurb: 'Retention and cost impact for a board pack.' },
   ];
 
   // Real campus identity: the endpoint's own value first, the token's domain as a fallback.
@@ -135,7 +145,7 @@ export function UniversityDashboard() {
   }, [activeTab]);
 
   // PDF Download Handler
-  const handleDownloadSampleReport = async () => {
+  const handleDownloadReport = async (mode: "live" | "sample") => {
     // Loaded on demand: jsPDF is large and only needed when a report is requested.
     const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({
@@ -153,7 +163,7 @@ export function UniversityDashboard() {
     doc.setTextColor(255, 255, 255);
     doc.setFont("Helvetica", "bold");
     doc.setFontSize(20);
-    doc.text("WellMindly Campus Analytics", 15, 18);
+    doc.text(mode === "live" ? "WellMindly Campus Report" : "WellMindly Campus Analytics — Sample Pack", 15, 18);
 
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(10);
@@ -162,7 +172,9 @@ export function UniversityDashboard() {
     doc.text(campusName, 15, 30);
     doc.setFontSize(8);
     doc.text(
-      "SAMPLE PACK — sections 1-2 use your live aggregates; sections 3-4 are illustrative.",
+      mode === "live"
+        ? "Live aggregates only. Every figure in this report describes your campus; it contains no sample content."
+        : "SAMPLE PACK — sections 1, 2 and 5 use your live aggregates; sections 3 and 4 are illustrative examples, not your students.",
       15,
       37
     );
@@ -248,84 +260,89 @@ export function UniversityDashboard() {
       doc.text(`Hidden: fewer than ${minCohort} students`, 83, 157);
     }
 
-    // Draw referral card
-    doc.setFillColor(241, 245, 249);
-    doc.rect(140, 131, 55, 30, "F");
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(18);
-    doc.text(num(meanScore), 157, 144);
-    doc.setFontSize(8);
-    doc.setTextColor(71, 85, 105);
-    doc.text("Mean Assessment Score", 149, 152);
-    if (suppressed) {
-      // The API sends 0 as a placeholder here; say why the card is blank instead.
-      doc.setFontSize(6.5);
-      doc.text(`Hidden: fewer than ${minCohort} students`, 146, 157);
+    // Mean across instruments mixes score scales (BUGS.md B-157): not in the live report.
+    if (mode === "sample") {
+      doc.setFillColor(241, 245, 249);
+      doc.rect(140, 131, 55, 30, "F");
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(18);
+      doc.text(num(meanScore), 157, 144);
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text("Mean Assessment Score", 149, 152);
+      if (suppressed) {
+        // The API sends 0 as a placeholder here; say why the card is blank instead.
+        doc.setFontSize(6.5);
+        doc.text(`Hidden: fewer than ${minCohort} students`, 146, 157);
+      }
     }
 
-    // Section 3: Severity Segmentation — illustrative. The stored classification
-    // labels come from different instruments and cannot be tiered into one
-    // mild/moderate/severe scale without a backend mapping (BUGS.md B-157).
-    doc.setFont("Helvetica", "bold");
-    doc.setFontSize(12);
-    doc.setTextColor(77, 41, 91);
-    doc.text("3. Severity Segmentation (Risk Distribution)", 15, 175);
-    doc.setFont("Helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.setTextColor(180, 83, 9);
-    doc.text("ILLUSTRATIVE — NOT YOUR COHORT'S FIGURES", 150, 175);
+    if (mode === "sample") {
+      // Section 3: Severity Segmentation — illustrative. The stored classification
+      // labels come from different instruments and cannot be tiered into one
+      // mild/moderate/severe scale without a backend mapping (BUGS.md B-157).
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(12);
+      doc.setTextColor(77, 41, 91);
+      doc.text("3. Severity Segmentation (Risk Distribution)", 15, 175);
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(180, 83, 9);
+      doc.text("ILLUSTRATIVE — NOT YOUR COHORT'S FIGURES", 150, 175);
 
-    doc.setFont("Helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
 
-    // Mild Risk: 64%
-    doc.text("Mild Tiers (Safe / Self-Discovery Enabled)", 15, 183);
-    doc.setFillColor(224, 242, 254);
-    doc.rect(15, 186, 180, 4, "F");
-    doc.setFillColor(14, 165, 233);
-    doc.rect(15, 186, 180 * 0.64, 4, "F");
-    doc.text("64%", 185, 183);
+      // Mild Risk: 64%
+      doc.text("Mild Tiers (Safe / Self-Discovery Enabled)", 15, 183);
+      doc.setFillColor(224, 242, 254);
+      doc.rect(15, 186, 180, 4, "F");
+      doc.setFillColor(14, 165, 233);
+      doc.rect(15, 186, 180 * 0.64, 4, "F");
+      doc.text("64%", 185, 183);
 
-    // Moderate Risk: 24%
-    doc.text("Moderate Tiers (Surfacing Peer Coaching Sessions)", 15, 196);
-    doc.setFillColor(254, 243, 199);
-    doc.rect(15, 199, 180, 4, "F");
-    doc.setFillColor(245, 158, 11);
-    doc.rect(15, 199, 180 * 0.24, 4, "F");
-    doc.text("24%", 185, 196);
+      // Moderate Risk: 24%
+      doc.text("Moderate Tiers (Surfacing Peer Coaching Sessions)", 15, 196);
+      doc.setFillColor(254, 243, 199);
+      doc.rect(15, 199, 180, 4, "F");
+      doc.setFillColor(245, 158, 11);
+      doc.rect(15, 199, 180 * 0.24, 4, "F");
+      doc.text("24%", 185, 196);
 
-    // Severe Risk: 12%
-    doc.text("Severe Tiers (Helpline Directory Routing)", 15, 209);
-    doc.setFillColor(254, 226, 226);
-    doc.rect(15, 212, 180, 4, "F");
-    doc.setFillColor(239, 68, 68);
-    doc.rect(15, 212, 180 * 0.12, 4, "F");
-    doc.text("12%", 185, 209);
+      // Severe Risk: 12%
+      doc.text("Severe Tiers (Helpline Directory Routing)", 15, 209);
+      doc.setFillColor(254, 226, 226);
+      doc.rect(15, 212, 180, 4, "F");
+      doc.setFillColor(239, 68, 68);
+      doc.rect(15, 212, 180 * 0.12, 4, "F");
+      doc.text("12%", 185, 209);
 
-    // Section 4: Key Insights & Recommendations — illustrative narrative. The
-    // retention and faculty claims have no measurement behind them; they are
-    // examples of the analysis this pack will carry, clearly marked as such.
-    doc.setFont("Helvetica", "bold");
-    doc.setFontSize(12);
-    doc.setTextColor(77, 41, 91);
-    doc.text("4. Academic Insights & Intervention Strategy", 15, 230);
-    doc.setFontSize(7.5);
-    doc.setTextColor(180, 83, 9);
-    doc.text("ILLUSTRATIVE EXAMPLES", 150, 230);
+      // Section 4: Key Insights & Recommendations — illustrative narrative. The
+      // retention and faculty claims have no measurement behind them; they are
+      // examples of the analysis this pack will carry, clearly marked as such.
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(12);
+      doc.setTextColor(77, 41, 91);
+      doc.text("4. Academic Insights & Intervention Strategy", 15, 230);
+      doc.setFontSize(7.5);
+      doc.setTextColor(180, 83, 9);
+      doc.text("ILLUSTRATIVE EXAMPLES", 150, 230);
 
-    doc.setFont("Helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text("• Example: stress spikes concentrated around the pre-exam period. Action: launch targeted peer support campaigns the week before.", 15, 237);
-    doc.text("• Example: a faculty reporting elevated burnout flags. Action: coordinate with department deans to embed relaxation resources.", 15, 243);
-    doc.text("• Example: comparing term retention between engaged and non-engaged cohorts. Requires registry data WellMindly does not hold today.", 15, 249);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text("• Example: stress spikes concentrated around the pre-exam period. Action: launch targeted peer support campaigns the week before.", 15, 237);
+      doc.text("• Example: a faculty reporting elevated burnout flags. Action: coordinate with department deans to embed relaxation resources.", 15, 243);
+      doc.text("• Example: comparing term retention between engaged and non-engaged cohorts. Requires registry data WellMindly does not hold today.", 15, 249);
+    }
 
     // Real per-assessment figures, if the fetch succeeded.
     doc.setFont("Helvetica", "bold");
     doc.setFontSize(9);
     doc.setTextColor(77, 41, 91);
-    doc.text("5. Assessment Participation (live aggregates)", 15, 261);
+    const y5 = mode === "sample" ? 261 : 175;
+    doc.text(`${mode === "sample" ? "5" : "3"}. Assessment Participation (live aggregates)`, 15, y5);
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
@@ -333,26 +350,26 @@ export function UniversityDashboard() {
       doc.text(
         "• " + (hasMetrics ? suppressedMessage : "Live figures were unavailable when this report was generated."),
         15,
-        267
+        y5 + 6
       );
     } else if (quizzes.length > 0) {
-      quizzes.slice(0, 3).forEach((q, i) => {
+      quizzes.slice(0, mode === "sample" ? 3 : 8).forEach((q, i) => {
         // Same reading as the on-screen rows: a mean only when it fits its maximum.
         const r = quizReading(q);
         doc.text(
           `• ${q.title} — ${r.submissions}` + (r.mean ? `, ${r.mean.toLowerCase()}` : ""),
           15,
-          267 + i * 5
+          y5 + 6 + i * 5
         );
       });
     } else if ((metrics?.totalSubmissions ?? 0) > 0) {
       doc.text(
         `• No single assessment has been taken by ${minCohort} or more students yet, so per-assessment figures are withheld.`,
         15,
-        267
+        y5 + 6
       );
     } else {
-      doc.text("• No assessments have been completed by this cohort yet.", 15, 267);
+      doc.text("• No assessments have been completed by this cohort yet.", 15, y5 + 6);
     }
 
     // Footer
@@ -366,7 +383,7 @@ export function UniversityDashboard() {
     doc.text("Page 1 of 1", 185, 288);
 
     const slug = campusName.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "") || "Campus";
-    doc.save(`WellMindly_${slug}_Report.pdf`);
+    doc.save(`WellMindly_${slug}_${mode === "live" ? "Report" : "Sample_Pack"}.pdf`);
   };
 
   // Helper for progress bar
@@ -387,18 +404,75 @@ export function UniversityDashboard() {
     </div>
   );
 
-  /** Badge for tabs whose figures are not measurements of this cohort. */
+  /** Persistent banner on every sample page: its figures are not measurements of this cohort. */
   const renderIllustrativeBanner = (what: string) => (
-    <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 flex items-start gap-3">
-      <ShieldAlert className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5" />
+    <div
+      role="note"
+      className="sticky top-0 z-20 bg-amber-50 border border-amber-300 rounded-2xl px-5 py-3 flex items-start gap-3 shadow-sm"
+    >
+      <ShieldAlert className="h-4.5 w-4.5 text-amber-700 shrink-0 mt-0.5" />
       <div>
-        <p className="text-xs font-black text-amber-900">Illustrative layout — not your campus's data</p>
-        <p className="text-[11px] font-semibold text-amber-800/80 mt-1 leading-relaxed">
-          {what} WellMindly does not collect it yet, so the figures below are examples of the
-          report format. Campus Overview is the tab wired to your live aggregates.
+        <p className="text-xs font-black text-amber-900">Sample data — not your students</p>
+        <p className="text-[11px] font-semibold text-amber-900/80 mt-1 leading-relaxed">
+          Every figure on this page is invented to show the report format. {what} WellMindly does
+          not collect it yet. Your live figures are on Campus Overview.
         </p>
       </div>
     </div>
+  );
+
+  const selectTab = (id: typeof activeTab) => {
+    setActiveTab(id);
+    setPreviewTab(null);
+  };
+
+  const renderPreviewsIndex = () => (
+    <motion.div
+      key="previews-tab"
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -15 }}
+      className="space-y-6"
+    >
+      <div
+        role="note"
+        className="bg-amber-50 border border-amber-300 rounded-2xl px-5 py-4 flex items-start gap-3"
+      >
+        <ShieldAlert className="h-4.5 w-4.5 text-amber-700 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-xs font-black text-amber-900">Sample data — not your students</p>
+          <p className="text-[11px] font-semibold text-amber-900/80 mt-1 leading-relaxed">
+            These four pages show reports WellMindly is working towards. Their numbers are
+            invented examples. Your live figures are on Campus Overview.
+          </p>
+        </div>
+      </div>
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        {previewItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => setPreviewTab(item.id)}
+                className="w-full min-h-11 text-left bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-teal-200 transition cursor-pointer flex items-start gap-4"
+              >
+                <span className="h-10 w-10 rounded-xl bg-slate-50 text-slate-500 flex items-center justify-center shrink-0">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 space-y-1.5">
+                  <span className="block text-sm font-black text-slate-900">{item.label}</span>
+                  <span className="block text-[11px] font-semibold text-slate-500">{item.blurb}</span>
+                  <span className="inline-flex text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                    Sample data — not your students
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </motion.div>
   );
 
   const renderStatCard = (label: string, value: string, caption: string, accent?: string) => (
@@ -821,32 +895,45 @@ export function UniversityDashboard() {
           <Download className="w-6 h-6" />
         </div>
         <div>
-          <h3 className="text-sm font-black text-slate-900">Download Aggregate Term Reports</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">A4-formatted executive PDF reporting package for board presentations</p>
+          <h3 className="text-sm font-black text-slate-900">Reports</h3>
+          <p className="text-[11px] text-slate-400 font-semibold mt-1">A4 PDFs for board papers. Choose the live report to share your figures.</p>
         </div>
       </div>
 
       <div className="space-y-4">
-        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h4 className="font-bold text-slate-800 text-xs">{campusName} Wellbeing Report</h4>
-            <p className="text-[10px] text-slate-400 font-semibold mt-1 font-sans">
-              Anonymized aggregate summary · live figures where available
+            <h4 className="font-bold text-slate-800 text-xs">Download your report</h4>
+            <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
+              {campusName} · live aggregates only. Nothing in it is illustrative.
             </p>
           </div>
           <button
-            onClick={handleDownloadSampleReport}
+            onClick={() => handleDownloadReport("live")}
             disabled={metricsLoading}
-            className="min-h-11 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10"
+            className="min-h-11 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10 shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{metricsLoading ? "Preparing…" : "Download PDF (A4)"}</span>
+            <span>{metricsLoading ? "Preparing…" : "Download your report"}</span>
           </button>
         </div>
-        <p className="text-[10px] text-slate-400 font-semibold leading-relaxed">
-          Sections 1–2 and 5 of the pack carry your live aggregates. Sections 3–4 are marked
-          illustrative inside the document, because the underlying data is not collected yet.
-        </p>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h4 className="font-bold text-slate-800 text-xs">Download sample pack</h4>
+            <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
+              Your live figures plus two illustrative sections (marked inside the PDF) that show
+              reports still to come. Not for sharing as results.
+            </p>
+          </div>
+          <button
+            onClick={() => handleDownloadReport("sample")}
+            disabled={metricsLoading}
+            className="min-h-11 px-5 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 rounded-xl text-xs font-bold transition-all border border-slate-300 flex items-center gap-2 cursor-pointer shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download sample pack</span>
+          </button>
+        </div>
       </div>
     </motion.div>
   );
@@ -933,7 +1020,7 @@ export function UniversityDashboard() {
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => selectTab(item.id)}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer border-none text-left ${
                       active
                         ? "bg-teal-50 text-teal-700 shadow-sm border border-teal-100/50"
@@ -979,7 +1066,9 @@ export function UniversityDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
               <div>
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                  {menuItems.find(i => i.id === activeTab)?.label}
+                  {activeTab === "previews" && previewTab
+                    ? `Preview: ${previewItems.find((i) => i.id === previewTab)?.label}`
+                    : menuItems.find((i) => i.id === activeTab)?.label}
                 </h1>
                 <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
                   <ShieldAlert className="h-4.5 w-4.5 text-teal-600 shrink-0" />
@@ -989,7 +1078,7 @@ export function UniversityDashboard() {
               </div>
 
               {/* Timeframe Switcher — only drives the illustrative Engagement chart. */}
-              {activeTab === "engagement" && (
+              {activeTab === "previews" && previewTab === "engagement" && (
                 <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200/60 rounded-xl p-1 shrink-0 self-start sm:self-auto">
                   <button 
                     onClick={() => setActiveTimeframe("month")}
@@ -1023,7 +1112,7 @@ export function UniversityDashboard() {
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => selectTab(item.id)}
                     aria-current={active ? "page" : undefined}
                     className={`min-h-11 px-3.5 py-2 rounded-xl text-[11px] font-black shrink-0 cursor-pointer border-none ${
                       active ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-500"
@@ -1039,10 +1128,22 @@ export function UniversityDashboard() {
             <div className="min-h-[400px]">
               <AnimatePresence mode="wait">
                 {activeTab === 'overview' && renderOverviewTab()}
-                {activeTab === 'landscape' && renderLandscapeTab()}
-                {activeTab === 'warning' && renderEarlyWarningTab()}
-                {activeTab === 'engagement' && renderEngagementTab()}
-                {activeTab === 'outcomes' && renderOutcomesTab()}
+                {activeTab === 'previews' && !previewTab && renderPreviewsIndex()}
+                {activeTab === 'previews' && previewTab && (
+                  <div key={`preview-${previewTab}`} className="space-y-4">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTab(null)}
+                      className="min-h-11 inline-flex items-center gap-2 text-xs font-bold text-teal-700 hover:underline bg-transparent border-none cursor-pointer p-0"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All previews
+                    </button>
+                    {previewTab === 'landscape' && renderLandscapeTab()}
+                    {previewTab === 'warning' && renderEarlyWarningTab()}
+                    {previewTab === 'engagement' && renderEngagementTab()}
+                    {previewTab === 'outcomes' && renderOutcomesTab()}
+                  </div>
+                )}
                 {activeTab === 'reports' && renderReportsTab()}
               </AnimatePresence>
             </div>
