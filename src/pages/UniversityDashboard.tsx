@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   Building2,
@@ -40,6 +40,11 @@ export function UniversityDashboard() {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'previews' | 'reports'>('overview');
   const [previewTab, setPreviewTab] = useState<PreviewId | null>(null);
+  // Opening a preview unmounts the card that had focus: focus the back button on mount, and on
+  // going back focus the card that was opened. Callback refs run on mount, so this also holds
+  // when the transition animation delays the new content.
+  const [returnFocusTo, setReturnFocusTo] = useState<PreviewId | null>(null);
+  const focusOnMount = useCallback((el: HTMLElement | null) => el?.focus(), []);
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
   const [activeTimeframe, setActiveTimeframe] = useState<"month" | "quarter" | "ytd">("month");
 
@@ -117,7 +122,6 @@ export function UniversityDashboard() {
     : `Hidden: fewer than ${minCohort} students have completed an assessment.`;
   // Coverage of a zero-student campus is undefined, not 0%.
   const coverageRate = noStudents ? undefined : metrics?.participationRate;
-  const meanScore = suppressed ? undefined : metrics?.clusterAverage;
   const trend = metrics?.submissionTrend ?? [];
   const trendPeak = trend.reduce((m, p) => Math.max(m, p.count), 0);
   const hiddenCaption = `Hidden: fewer than ${minCohort} students`;
@@ -258,23 +262,6 @@ export function UniversityDashboard() {
     if (coverageRate === null) {
       doc.setFontSize(6.5);
       doc.text(`Hidden: fewer than ${minCohort} students`, 83, 157);
-    }
-
-    // Mean across instruments mixes score scales (BUGS.md B-157): not in the live report.
-    if (mode === "sample") {
-      doc.setFillColor(241, 245, 249);
-      doc.rect(140, 131, 55, 30, "F");
-      doc.setTextColor(15, 23, 42);
-      doc.setFontSize(18);
-      doc.text(num(meanScore), 157, 144);
-      doc.setFontSize(8);
-      doc.setTextColor(71, 85, 105);
-      doc.text("Mean Assessment Score", 149, 152);
-      if (suppressed) {
-        // The API sends 0 as a placeholder here; say why the card is blank instead.
-        doc.setFontSize(6.5);
-        doc.text(`Hidden: fewer than ${minCohort} students`, 146, 157);
-      }
     }
 
     if (mode === "sample") {
@@ -424,6 +411,7 @@ export function UniversityDashboard() {
   const selectTab = (id: typeof activeTab) => {
     setActiveTab(id);
     setPreviewTab(null);
+    setReturnFocusTo(null);
   };
 
   const renderPreviewsIndex = () => (
@@ -454,6 +442,7 @@ export function UniversityDashboard() {
             <li key={item.id}>
               <button
                 type="button"
+                ref={returnFocusTo === item.id ? focusOnMount : undefined}
                 onClick={() => setPreviewTab(item.id)}
                 className="w-full min-h-11 text-left bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-teal-200 transition cursor-pointer flex items-start gap-4"
               >
@@ -1021,6 +1010,7 @@ export function UniversityDashboard() {
                   <button
                     key={item.id}
                     onClick={() => selectTab(item.id)}
+                    aria-current={active ? "page" : undefined}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer border-none text-left ${
                       active
                         ? "bg-teal-50 text-teal-700 shadow-sm border border-teal-100/50"
@@ -1133,7 +1123,8 @@ export function UniversityDashboard() {
                   <div key={`preview-${previewTab}`} className="space-y-4">
                     <button
                       type="button"
-                      onClick={() => setPreviewTab(null)}
+                      ref={focusOnMount}
+                      onClick={() => { setReturnFocusTo(previewTab); setPreviewTab(null); }}
                       className="min-h-11 inline-flex items-center gap-2 text-xs font-bold text-teal-700 hover:underline bg-transparent border-none cursor-pointer p-0"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All previews
