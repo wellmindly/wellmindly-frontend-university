@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // e2e-ci is Playwright code (its fixtures take a `use` callback), not React.
+  globalIgnores(['dist', 'e2e-ci', 'playwright.ci.config.ts']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
