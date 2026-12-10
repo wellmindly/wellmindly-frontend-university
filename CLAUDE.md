@@ -22,7 +22,8 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 ## Structure
 - `src/App.tsx`: `/login`, `/dashboard` (ProtectedRoute, role UNIVERSITY only), `/` -> `/login`, anything else -> `/`.
 - `src/pages/Login.tsx`: university sign-in and emailed-code password reset. Sends `role: 'UNIVERSITY'` to `/auth/login` and `/auth/reset-password`.
-- `src/pages/UniversityDashboard.tsx`: Campus Overview is the only live tab (`GET /university/metrics`). Landscape, Early Warning,
+- `src/pages/UniversityDashboard.tsx`: shell, Previews, Reports and the PDF. Campus Overview, the only live tab (`GET /university/metrics`), is
+  `src/components/CampusOverview.tsx`; label and period helpers shared with the PDF are in `src/lib/metrics.ts`. Landscape, Early Warning,
   Engagement and Outcomes are layouts badged "Sample", and PDF sections 3-4 are illustrative. Keep those badges.
 - `src/services/api.ts`: axios; base is `VITE_API_URL` normalised to end in `/api`. A 401 on an authenticated call outside `/auth/`
   clears the session and redirects to `/login`. Use `apiErrorMessage()` for error text.
