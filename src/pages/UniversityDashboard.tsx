@@ -2,15 +2,11 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   Building2,
-  Activity,
-  TrendingUp,
   ShieldAlert,
   LogOut,
-  Compass,
   Download,
   Shield,
-  Eye,
-  ArrowLeft
+  Eye
 } from "lucide-react";
 import { openConsentPreferences } from "../lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
@@ -19,6 +15,8 @@ import type { UniversityMetrics } from "../types";
 import { usePageTitle } from '../lib/usePageTitle';
 import { quizReading } from "../lib/metrics";
 import { CampusOverview } from "../components/CampusOverview";
+import { Previews } from "../components/Previews";
+import { PREVIEW_ITEMS, type PreviewId } from "../lib/previews";
 
 /**
  * Tabs whose figures have no source in the database yet. They are laid out but
@@ -28,8 +26,6 @@ import { CampusOverview } from "../components/CampusOverview";
  */
 const ILLUSTRATIVE_TABS = ["previews"] as const;
 
-/** The four sample pages, reachable only from the single Previews entry. */
-type PreviewId = "landscape" | "warning" | "engagement" | "outcomes";
 
 /** A dash, not a zero: an empty fetch must not read as a real measurement of nothing. */
 const EM_DASH = "—";
@@ -47,8 +43,6 @@ export function UniversityDashboard() {
   // when the transition animation delays the new content.
   const [returnFocusTo, setReturnFocusTo] = useState<PreviewId | null>(null);
   const focusOnMount = useCallback((el: HTMLElement | null) => el?.focus(), []);
-  const [hoveredBar, setHoveredBar] = useState<number | null>(null);
-  const [activeTimeframe, setActiveTimeframe] = useState<"month" | "quarter" | "ytd">("month");
 
   const [metrics, setMetrics] = useState<UniversityMetrics | null>(null);
   const [metricsError, setMetricsError] = useState<string | null>(null);
@@ -85,28 +79,11 @@ export function UniversityDashboard() {
     };
   }, [reloadKey]);
 
-  // Illustrative series behind the Engagement bar chart. Kept only on a badged tab.
-  const timeframeData = {
-    month: [35, 42, 58, 65, 82, 74, 88],
-    quarter: [45, 52, 60, 58, 70, 75, 80],
-    ytd: [30, 48, 55, 62, 74, 68, 85]
-  };
-
-  const chartWeeks = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5", "Week 6", "Current"];
-  const currentChartData = timeframeData[activeTimeframe];
-
   // Sidebar Menu Config
   const menuItems = [
     { id: 'overview' as const, label: 'Campus Overview', icon: Building2 },
     { id: 'previews' as const, label: 'Previews', icon: Eye },
     { id: 'reports' as const, label: 'Reports', icon: Download },
-  ];
-
-  const previewItems = [
-    { id: 'landscape' as const, label: 'Emotional Landscape', icon: Activity, blurb: 'Themes and pressure periods across a term.' },
-    { id: 'warning' as const, label: 'Early Warning', icon: ShieldAlert, blurb: 'Cohort-level trends that may need attention.' },
-    { id: 'engagement' as const, label: 'Engagement & Coverage', icon: TrendingUp, blurb: 'How widely and how often students use the service.' },
-    { id: 'outcomes' as const, label: 'Outcomes & ROI', icon: Compass, blurb: 'Retention and cost impact for a board pack.' },
   ];
 
   // Real campus identity: the endpoint's own value first, the token's domain as a fallback.
@@ -285,7 +262,7 @@ export function UniversityDashboard() {
       doc.text("64%", 185, 183);
 
       // Moderate Risk: 24%
-      doc.text("Moderate Tiers (Surfacing Peer Coaching Sessions)", 15, 196);
+      doc.text("Moderate Tiers (Counselor Sessions Offered)", 15, 196);
       doc.setFillColor(254, 243, 199);
       doc.rect(15, 199, 180, 4, "F");
       doc.setFillColor(245, 158, 11);
@@ -368,338 +345,11 @@ export function UniversityDashboard() {
     doc.save(`WellMindly_${slug}_${mode === "live" ? "Report" : "Sample_Pack"}.pdf`);
   };
 
-  // Helper for progress bar
-  const renderProgressBar = (label: string, percentage: number, color: string, rightLabel?: string) => (
-    <div className="space-y-1.5" key={label}>
-      <div className="flex justify-between text-xs font-bold text-slate-700">
-        <span>{label}</span>
-        <span className="text-slate-400">{rightLabel || `${percentage}%`}</span>
-      </div>
-      <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${percentage}%` }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className={`h-full ${color}`}
-        />
-      </div>
-    </div>
-  );
-
-  /** Persistent banner on every sample page: its figures are not measurements of this cohort. */
-  const renderIllustrativeBanner = (what: string) => (
-    <div
-      role="note"
-      className="sticky top-0 z-20 bg-amber-50 border border-amber-300 rounded-2xl px-5 py-3 flex items-start gap-3 shadow-sm"
-    >
-      <ShieldAlert className="h-4.5 w-4.5 text-amber-700 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-xs font-black text-amber-900">Sample data — not your students</p>
-        <p className="text-[11px] font-semibold text-amber-900/80 mt-1 leading-relaxed">
-          Every figure on this page is invented to show the report format. {what} WellMindly does
-          not collect it yet. Your live figures are on Campus Overview.
-        </p>
-      </div>
-    </div>
-  );
-
   const selectTab = (id: typeof activeTab) => {
     setActiveTab(id);
     setPreviewTab(null);
     setReturnFocusTo(null);
   };
-
-  const renderPreviewsIndex = () => (
-    <motion.div
-      key="previews-tab"
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      className="space-y-6"
-    >
-      <div
-        role="note"
-        className="bg-amber-50 border border-amber-300 rounded-2xl px-5 py-4 flex items-start gap-3"
-      >
-        <ShieldAlert className="h-4.5 w-4.5 text-amber-700 shrink-0 mt-0.5" />
-        <div>
-          <p className="text-xs font-black text-amber-900">Sample data — not your students</p>
-          <p className="text-[11px] font-semibold text-amber-900/80 mt-1 leading-relaxed">
-            These four pages show reports WellMindly is working towards. Their numbers are
-            invented examples. Your live figures are on Campus Overview.
-          </p>
-        </div>
-      </div>
-      <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-        {previewItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <li key={item.id}>
-              <button
-                type="button"
-                ref={returnFocusTo === item.id ? focusOnMount : undefined}
-                onClick={() => setPreviewTab(item.id)}
-                className="w-full min-h-11 text-left bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-teal-200 transition cursor-pointer flex items-start gap-4"
-              >
-                <span className="h-10 w-10 rounded-xl bg-slate-50 text-slate-500 flex items-center justify-center shrink-0">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 space-y-1.5">
-                  <span className="block text-sm font-black text-slate-900">{item.label}</span>
-                  <span className="block text-[11px] font-semibold text-slate-500">{item.blurb}</span>
-                  <span className="inline-flex text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                    Sample data — not your students
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </motion.div>
-  );
-
-  const renderLandscapeTab = () => (
-    <motion.div
-      key="landscape-tab"
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      className="space-y-6"
-    >
-      {renderIllustrativeBanner(
-        "Theme extraction requires natural-language analysis of student reflections, and a term calendar to align weeks against."
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-        <div>
-          <h3 className="text-sm font-black text-slate-900">Top Emotional Themes</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">Example theme breakdown</p>
-        </div>
-        <div className="space-y-4">
-          {renderProgressBar("Academic Pressure", 88, "bg-indigo-500")}
-          {renderProgressBar("Loneliness & Belonging", 64, "bg-indigo-500")}
-          {renderProgressBar("Future Uncertainty", 57, "bg-indigo-500")}
-          {renderProgressBar("Sleep Quality & Burnout", 49, "bg-indigo-500")}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-        <div>
-          <h3 className="text-sm font-black text-slate-900">Peak Pressure Periods</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">Example intervention calendar</p>
-        </div>
-        <div className="space-y-4">
-          {renderProgressBar("Pre-exam (Week 10)", 91, "bg-rose-500", "Critical Strain")}
-          {renderProgressBar("Results Release Week", 76, "bg-amber-500", "Elevated Strain")}
-          {renderProgressBar("Mid-term Project Review (Week 6)", 61, "bg-amber-500", "Moderate Strain")}
-        </div>
-      </div>
-      </div>
-    </motion.div>
-  );
-
-  const renderEarlyWarningTab = () => (
-    <motion.div
-      key="warning-tab"
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      className="space-y-6"
-    >
-      {renderIllustrativeBanner(
-        "Cohort alerting needs year-of-study and faculty on the student record, plus a week-over-week baseline to compare against."
-      )}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-      <div className="p-6 border-b border-slate-100">
-        <h3 className="text-sm font-black text-slate-900">Early Warning Alerts</h3>
-        <p className="text-[11px] text-slate-400 font-semibold mt-1">Example of the cohort-level trends this view will surface</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[9px] font-sans">
-              <th className="p-4">Cohort</th>
-              <th className="p-4">Signal</th>
-              <th className="p-4">Trend</th>
-              <th className="p-4">Suggested Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 font-medium">
-            <tr>
-              <td className="p-4 font-bold text-slate-900">3rd-year Engineering</td>
-              <td className="p-4">
-                <span className="inline-flex px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-100">
-                  Stress Spike
-                </span>
-              </td>
-              <td className="p-4 text-rose-600 font-bold">▲ 24% (2 wks)</td>
-              <td className="p-4 text-slate-600">Targeted check-in + mindfulness workshop before finals</td>
-            </tr>
-            <tr>
-              <td className="p-4 font-bold text-slate-900">1st-year Undergraduates</td>
-              <td className="p-4">
-                <span className="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-100">
-                  Belonging Dip
-                </span>
-              </td>
-              <td className="p-4 text-amber-600 font-bold">▼ 11%</td>
-              <td className="p-4 text-slate-600">Deploy peer-connection campaigns in TalkMindly rooms</td>
-            </tr>
-            <tr>
-              <td className="p-4 font-bold text-slate-900">Postgraduate Researchers</td>
-              <td className="p-4">
-                <span className="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-100">
-                  Burnout Risk
-                </span>
-              </td>
-              <td className="p-4 text-amber-600 font-bold">▲ 9%</td>
-              <td className="p-4 text-slate-600">Send advisor guides and suggest flexible workload options</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      </div>
-    </motion.div>
-  );
-
-  const renderEngagementTab = () => (
-    <motion.div
-      key="engagement-tab"
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      className="space-y-6"
-    >
-      {renderIllustrativeBanner(
-        "Coverage windows and repeat-engagement need a term calendar and per-student session history."
-      )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Touchpoints / Term</div>
-          <div className="text-3xl font-black text-slate-900">3.4</div>
-          <div className="text-[10px] text-slate-400 font-bold mt-1">Average per active student</div>
-        </div>
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Orientation Coverage</div>
-          <div className="text-3xl font-black text-slate-900">72%</div>
-          <div className="text-[10px] text-slate-400 font-bold mt-1">Active first-week signups</div>
-        </div>
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Pre-Exam Coverage</div>
-          <div className="text-3xl font-black text-slate-900">58%</div>
-          <div className="text-[10px] text-slate-400 font-bold mt-1">Activity during Week 10</div>
-        </div>
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Repeat-Engagement</div>
-          <div className="text-3xl font-black text-slate-900">46%</div>
-          <div className="text-[10px] text-slate-400 font-bold mt-1">Students returning &gt;3 times</div>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-6">
-        <div>
-          <h3 className="text-sm font-black text-slate-900">Weekly Engagement Trajectory</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">Anonymized touchpoint totals over the term</p>
-        </div>
-        {/* pl-10 reserves room for the y-axis labels inside the card; they used to sit
-            at -ml-10 and spill past the card edge on phones. The scale runs 100% → 0%
-            over the same span as the bars (top to pb-8), so the bottom label is 0%. */}
-        <div className="pl-10">
-        <div className="w-full h-72 relative flex items-end justify-between px-2 sm:px-6 pb-8 border-b border-l border-slate-200">
-          <div className="absolute left-0 top-0 bottom-8 -ml-10 w-9 flex flex-col justify-between items-end text-[10px] text-slate-400 font-bold leading-none">
-            <span>100%</span>
-            <span>75%</span>
-            <span>50%</span>
-            <span>25%</span>
-            <span>0%</span>
-          </div>
-          {currentChartData.map((height, i) => {
-            const isHovered = hoveredBar === i;
-            return (
-              <div 
-                key={i} 
-                onMouseEnter={() => setHoveredBar(i)}
-                onMouseLeave={() => setHoveredBar(null)}
-                className="relative w-[10%] flex flex-col items-center justify-end h-full z-10 cursor-pointer"
-              >
-                <motion.div 
-                  initial={{ height: 0 }}
-                  animate={{ height: `${height}%` }}
-                  className={`w-full rounded-t-xl transition-all ${isHovered ? "bg-gradient-to-t from-teal-600 to-teal-400 opacity-100" : "bg-gradient-to-t from-teal-500/80 to-teal-400/80"}`}
-                />
-                <AnimatePresence>
-                  {isHovered && (
-                    <div className="absolute -top-10 z-20 bg-slate-900 text-white text-[10px] font-black px-2 py-1.5 rounded-lg border border-slate-800 flex flex-col items-center">
-                      <span>{height}%</span>
-                    </div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
-          <div className="absolute left-0 right-0 bottom-0 h-7 flex items-start justify-between px-2 sm:px-6 pt-1.5 text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase sm:tracking-wider leading-tight">
-            {chartWeeks.map((week, idx) => (
-              <span key={idx} className="w-[10%] text-center whitespace-nowrap">
-                <span className="sm:hidden">{week.replace("Week ", "W").replace("Current", "Now")}</span>
-                <span className="hidden sm:inline">{week}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  const renderOutcomesTab = () => (
-    <motion.div
-      key="outcomes-tab"
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      className="space-y-6"
-    >
-      {renderIllustrativeBanner(
-        "Retention and tuition impact require enrolment and withdrawal records from your student registry, which WellMindly is not connected to."
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-        <div>
-          <h3 className="text-sm font-black text-slate-900">Term Student Retention Correlation</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">Worked example: retention of engaged vs non-engaged cohorts</p>
-        </div>
-        <div className="space-y-4">
-          {renderProgressBar("Engaged Cohort (checked in ≥1×)", 93, "bg-teal-500", "93% Retained")}
-          {renderProgressBar("Non-Engaged Control Cohort", 86, "bg-slate-400", "86% Retained")}
-        </div>
-        <p className="text-[10px] text-slate-400 leading-relaxed font-medium font-sans">
-          * Example figures. Producing this comparison for your campus requires enrolment and
-          withdrawal records to be shared with WellMindly; the platform cannot observe retention
-          on its own.
-        </p>
-      </div>
-
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
-        <div>
-          <h3 className="text-sm font-black text-slate-900">Estimated Tuition Saved</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">Worked example of the financial model, not a measured result</p>
-        </div>
-        <div className="py-6 flex flex-col justify-center text-center sm:text-left">
-          <div className="text-4xl font-black text-teal-600">$1,420,000</div>
-          <div className="text-[10px] text-slate-400 font-bold mt-1">
-            Example inputs: 71 retained at-risk students × $20,000 average annual tuition.
-            Substituting your own retention and tuition figures changes this number.
-          </div>
-        </div>
-        <div className="bg-teal-50/50 rounded-2xl p-4 border border-teal-100 text-teal-800 text-xs leading-relaxed font-semibold">
-          💡 The hypothesis this model tests: proactive peer intervention de-escalates stress
-          signals in moderate-risk categories, leading to fewer withdrawals.
-        </div>
-      </div>
-      </div>
-    </motion.div>
-  );
 
   const renderReportsTab = () => (
     <motion.div
@@ -821,7 +471,7 @@ export function UniversityDashboard() {
       </header>
 
       {/* Main Workspace */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-clip">
         
         {/* Sidebar */}
         <aside className="w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between shrink-0 hidden md:flex">
@@ -875,7 +525,7 @@ export function UniversityDashboard() {
         </aside>
 
         {/* Content Viewport */}
-        <main className="flex-1 overflow-x-hidden overflow-y-auto p-6 sm:p-8">
+        <main className="flex-1 min-w-0 overflow-x-clip p-6 sm:p-8">
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -887,7 +537,7 @@ export function UniversityDashboard() {
               <div>
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   {activeTab === "previews" && previewTab
-                    ? `Preview: ${previewItems.find((i) => i.id === previewTab)?.label}`
+                    ? `Preview: ${PREVIEW_ITEMS.find((i) => i.id === previewTab)?.label}`
                     : menuItems.find((i) => i.id === activeTab)?.label}
                 </h1>
                 <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
@@ -897,29 +547,6 @@ export function UniversityDashboard() {
                 </p>
               </div>
 
-              {/* Timeframe Switcher — only drives the illustrative Engagement chart. */}
-              {activeTab === "previews" && previewTab === "engagement" && (
-                <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200/60 rounded-xl p-1 shrink-0 self-start sm:self-auto">
-                  <button 
-                    onClick={() => setActiveTimeframe("month")}
-                    className={`min-h-11 min-w-11 sm:min-h-0 px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "month" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
-                  >
-                    Month
-                  </button>
-                  <button 
-                    onClick={() => setActiveTimeframe("quarter")}
-                    className={`min-h-11 min-w-11 sm:min-h-0 px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "quarter" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
-                  >
-                    Quarter
-                  </button>
-                  <button 
-                    onClick={() => setActiveTimeframe("ytd")}
-                    className={`min-h-11 min-w-11 sm:min-h-0 px-3 py-1.5 font-bold text-[10px] rounded-lg transition-all cursor-pointer ${activeTimeframe === "ytd" ? "bg-white text-teal-600 shadow-sm border border-slate-200/20" : "text-slate-500 hover:text-slate-800"}`}
-                  >
-                    YTD
-                  </button>
-                </div>
-              )}
             </div>
 
             {/* Mobile Tab Swiper Indicator */}
@@ -963,22 +590,21 @@ export function UniversityDashboard() {
                     />
                   </motion.div>
                 )}
-                {activeTab === 'previews' && !previewTab && renderPreviewsIndex()}
-                {activeTab === 'previews' && previewTab && (
-                  <div key={`preview-${previewTab}`} className="space-y-4">
-                    <button
-                      type="button"
-                      ref={focusOnMount}
-                      onClick={() => { setReturnFocusTo(previewTab); setPreviewTab(null); }}
-                      className="min-h-11 inline-flex items-center gap-2 text-xs font-bold text-teal-700 hover:underline bg-transparent border-none cursor-pointer p-0"
-                    >
-                      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All previews
-                    </button>
-                    {previewTab === 'landscape' && renderLandscapeTab()}
-                    {previewTab === 'warning' && renderEarlyWarningTab()}
-                    {previewTab === 'engagement' && renderEngagementTab()}
-                    {previewTab === 'outcomes' && renderOutcomesTab()}
-                  </div>
+                {activeTab === 'previews' && (
+                  <motion.div
+                    key={`previews-${previewTab ?? "index"}`}
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                  >
+                    <Previews
+                      open={previewTab}
+                      onOpen={(id) => { setReturnFocusTo(null); setPreviewTab(id); }}
+                      onBack={() => { setReturnFocusTo(previewTab); setPreviewTab(null); }}
+                      returnFocusTo={returnFocusTo}
+                      focusOnMount={focusOnMount}
+                    />
+                  </motion.div>
                 )}
                 {activeTab === 'reports' && renderReportsTab()}
               </AnimatePresence>
