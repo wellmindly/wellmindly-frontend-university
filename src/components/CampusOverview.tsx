@@ -159,7 +159,7 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry }: P
             <h2 id="activity-heading" className="text-sm font-black text-slate-900">Assessments completed over time</h2>
             <p className="text-xs text-slate-600 font-semibold mt-1 leading-relaxed">
               Counts of completed assessments, not scores. Each bar is one week, or several quiet weeks merged so that every
-              bar covers at least {minCohort} students. Lighter bars cover more than one week.
+              bar covers at least {minCohort} students. Striped bars cover more than one week.
             </p>
           </div>
           <ActivityChart periods={periods} />
@@ -287,7 +287,7 @@ function ActivityChart({ periods }: { periods: ReturnType<typeof activityPeriods
                 initial={{ height: 0 }}
                 animate={{ height: `${height}%` }}
                 transition={{ duration: 0.6, ease: 'easeOut' }}
-                className={`w-full max-w-10 rounded-t ${merged ? 'bg-teal-600/45' : 'bg-teal-600'}`}
+                className={`w-full max-w-10 rounded-t ${merged ? 'bg-[repeating-linear-gradient(135deg,var(--color-teal-700)_0_5px,var(--color-teal-300)_5px_8px)] ring-1 ring-inset ring-teal-700' : 'bg-teal-600'}`}
                 style={{ maxHeight: labelled ? 'calc(100% - 1.25rem)' : '100%' }}
               />
               <span
@@ -406,7 +406,7 @@ function NextSteps({
   const steps: ReactNode[] = [];
   if (typeof coverage === 'number' && coverage < 50) {
     steps.push(
-      'Fewer than half of enrolled students have tried an assessment. Mentioning WellMindly in induction, tutor emails or exam-period messages is the most direct way to raise coverage.',
+      'Fewer than half of enrolled students have tried an assessment. Mentioning WellMindly in orientation, advisor or tutor emails, or exam-period messages is the most direct way to raise coverage.',
     );
   }
   if (!hasActivity) {
