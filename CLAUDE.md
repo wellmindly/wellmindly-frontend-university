@@ -23,8 +23,10 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - `src/App.tsx`: `/login`, `/dashboard` (ProtectedRoute, role UNIVERSITY only), `/` -> `/login`, anything else -> `/`.
 - `src/pages/Login.tsx`: university sign-in and emailed-code password reset. Sends `role: 'UNIVERSITY'` to `/auth/login` and `/auth/reset-password`.
 - `src/pages/UniversityDashboard.tsx`: shell, Previews, Reports and the PDF. Campus Overview, the only live tab (`GET /university/metrics`), is
-  `src/components/CampusOverview.tsx`; label and period helpers shared with the PDF are in `src/lib/metrics.ts`. Landscape, Early Warning,
-  Engagement and Outcomes are layouts badged "Sample", and PDF sections 3-4 are illustrative. Keep those badges.
+  `src/components/CampusOverview.tsx`; label and period helpers shared with the PDF are in `src/lib/metrics.ts`.
+  The four sample pages (Previews: Engagement, Landscape, Early Warning, Outcomes) are `src/components/Previews.tsx`, with order and demo copy in `src/lib/previews.ts`. They are a sales demo for a fictional campus: keep the
+  sticky "Sample data — not your students" banner, invented numbers only, region-neutral wording (no currency, country or term system),
+  no FERPA/HIPAA/GDPR claims, and "counselor" (never "coach"). PDF sections 3-4 of the sample pack are illustrative. Keep those badges.
 - `src/services/api.ts`: axios; base is `VITE_API_URL` normalised to end in `/api`. A 401 on an authenticated call outside `/auth/`
   clears the session and redirects to `/login`. Use `apiErrorMessage()` for error text.
 - `src/context/AuthContext.tsx`: session in `localStorage` (`token`, `user`); JWT expiry is checked on load.
