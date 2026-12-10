@@ -76,4 +76,11 @@ export interface UniversityMetrics {
    * bucket can span more than one week. Empty when suppressed.
    */
   submissionTrend: { date: string; count: number }[];
+  /**
+   * Newer API only (wellmindly-backend #62): figures are recomputed once a day from data up
+   * to `asOf` (ISO, the start of the current UTC day) and every count, average and percentage
+   * is rounded to the nearest 5. Absent on older builds.
+   */
+  asOf?: string;
+  updateFrequency?: 'daily' | string;
 }

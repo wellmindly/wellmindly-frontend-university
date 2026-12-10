@@ -17,6 +17,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import api, { apiErrorMessage } from "../services/api";
 import type { UniversityMetrics } from "../types";
 import { usePageTitle } from '../lib/usePageTitle';
+import { quizReading } from "../lib/metrics";
+import { CampusOverview } from "../components/CampusOverview";
 
 /**
  * Tabs whose figures have no source in the database yet. They are laid out but
@@ -51,13 +53,23 @@ export function UniversityDashboard() {
   const [metrics, setMetrics] = useState<UniversityMetrics | null>(null);
   const [metricsError, setMetricsError] = useState<string | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(true);
+  const [metricsLoadedAt, setMetricsLoadedAt] = useState<Date | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reloadMetrics = useCallback(() => {
+    setMetricsLoading(true);
+    setReloadKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const { data } = await api.get<UniversityMetrics>("/university/metrics");
-        if (!cancelled) setMetrics(data);
+        if (!cancelled) {
+          setMetrics(data);
+          setMetricsError(null);
+          setMetricsLoadedAt(new Date());
+        }
       } catch (err) {
         if (!cancelled) {
           setMetricsError(
@@ -71,7 +83,7 @@ export function UniversityDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   // Illustrative series behind the Engagement bar chart. Kept only on a badged tab.
   const timeframeData = {
@@ -122,24 +134,7 @@ export function UniversityDashboard() {
     : `Hidden: fewer than ${minCohort} students have completed an assessment.`;
   // Coverage of a zero-student campus is undefined, not 0%.
   const coverageRate = noStudents ? undefined : metrics?.participationRate;
-  const trend = metrics?.submissionTrend ?? [];
-  const trendPeak = trend.reduce((m, p) => Math.max(m, p.count), 0);
-  const hiddenCaption = `Hidden: fewer than ${minCohort} students`;
   const quizzes = [...(metrics?.quizMetrics ?? [])].sort((a, b) => b.totalSubmissions - a.totalSubmissions);
-  const shownQuizzes = quizzes.slice(0, 5);
-  const topSubmissions = shownQuizzes.reduce((m, q) => Math.max(m, q.totalSubmissions), 0);
-
-  // The API stores some instruments' scores on a different scale from their own
-  // maximum (BUGS.md B-157), so a mean is only quoted when it fits its maximum.
-  // Never rescaled: the stored value is shown as is, or not at all. The screen and
-  // the PDF both read this, so they always agree.
-  const quizReading = (q: UniversityMetrics["quizMetrics"][number]) => {
-    const comparable = q.maxScore > 0 && q.averageScore <= q.maxScore;
-    return {
-      submissions: `${q.totalSubmissions} submission${q.totalSubmissions === 1 ? "" : "s"}`,
-      mean: comparable ? `Mean ${q.averageScore} of ${q.maxScore}` : null,
-    };
-  };
 
   // Keep the active tab visible in the horizontally scrolling phone tab strip.
   const tabStripRef = useRef<HTMLDivElement | null>(null);
@@ -461,171 +456,6 @@ export function UniversityDashboard() {
           );
         })}
       </ul>
-    </motion.div>
-  );
-
-  const renderStatCard = (label: string, value: string, caption: string, accent?: string) => (
-    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
-      <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{label}</div>
-      <div className={`text-2xl sm:text-3xl font-black ${accent || "text-slate-900"}`}>
-        {metricsLoading ? <span className="text-slate-300">···</span> : value}
-      </div>
-      <div className="text-[10px] text-slate-400 font-bold mt-1">{caption}</div>
-    </div>
-  );
-
-  const renderOverviewTab = () => (
-    <motion.div
-      key="overview-tab"
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      className="space-y-6"
-    >
-      {metricsError && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl px-5 py-4 flex items-start gap-3">
-          <ShieldAlert className="h-4.5 w-4.5 text-rose-600 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-xs font-black text-rose-900">Campus metrics could not be loaded</p>
-            <p className="text-[11px] font-semibold text-rose-800/80 mt-1">{metricsError}</p>
-          </div>
-        </div>
-      )}
-
-      {suppressed ? (
-        <div
-          role="status"
-          className="bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 flex items-start gap-3"
-        >
-          <Shield className="h-4.5 w-4.5 text-teal-600 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-xs font-black text-slate-900">{suppressedMessage}</p>
-            <p className="text-[11px] font-semibold text-slate-500 mt-1 leading-relaxed">
-              {noStudents
-                ? "Figures appear once students affiliated with your campus start using WellMindly."
-                : `To protect individual students, figures appear once at least ${minCohort} students have completed an assessment.`}
-              {typeof metrics?.totalStudents === "number" && !noStudents
-                ? ` ${metrics.totalStudents.toLocaleString()} students are enrolled.`
-                : ""}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-        {renderStatCard(
-          "Enrolled Students",
-          num(metrics?.totalStudents),
-          metrics?.totalStudents === null ? hiddenCaption : "Affiliated with your domain"
-        )}
-        {renderStatCard(
-          "Cohort Coverage",
-          pct(coverageRate),
-          noStudents
-            ? "No students enrolled yet"
-            : coverageRate === null || metrics?.participatingStudents === null
-              ? hiddenCaption
-              : `${num(metrics?.participatingStudents)} completed ≥1 assessment`,
-          "text-teal-600"
-        )}
-        {renderStatCard(
-          "Assessments Completed",
-          num(metrics?.totalSubmissions),
-          metrics?.totalSubmissions === null ? hiddenCaption : "Total submissions to date"
-        )}
-        {renderStatCard(
-          "Instruments Used",
-          hasMetrics ? num(quizzes.length) : EM_DASH,
-          `Assessments taken by ${minCohort}+ students`
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
-          <div>
-            <h3 className="text-sm font-black text-slate-900">Assessment Participation</h3>
-            <p className="text-[11px] text-slate-400 font-semibold mt-1">
-              Submissions per assessment, with the mean score where it fits the assessment's scale.
-              Assessments taken by fewer than {minCohort} students are not listed.
-            </p>
-          </div>
-          <div className="space-y-4">
-            {metricsLoading && <p className="text-xs font-bold text-slate-300">Loading…</p>}
-            {!metricsLoading && quizzes.length === 0 && (
-              <p className="text-xs font-semibold text-slate-400">
-                {!hasMetrics
-                  ? EM_DASH
-                  : (metrics.totalSubmissions ?? 0) > 0
-                    ? `Hidden: no single assessment has been taken by ${minCohort} or more students yet.`
-                    : "No assessments have been completed by this cohort yet."}
-              </p>
-            )}
-            {shownQuizzes.map((q) => {
-              const r = quizReading(q);
-              const share = topSubmissions > 0 ? Math.round((q.totalSubmissions / topSubmissions) * 100) : 0;
-              const spoken = `${q.title}: ${r.submissions}${r.mean ? `, ${r.mean.toLowerCase()}` : ""}`;
-              return (
-                <div key={q.quizId} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-3 text-xs font-bold text-slate-700">
-                    <span className="min-w-0">{q.title}</span>
-                    <span className="shrink-0 text-right text-slate-500">
-                      {r.submissions}
-                      {r.mean && <span className="block text-[10px] font-semibold text-slate-400">{r.mean}</span>}
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label={`${q.title}: submissions compared with the most-taken assessment`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={share}
-                    aria-valuetext={spoken}
-                    className="w-full bg-slate-100 h-2 rounded-full overflow-hidden"
-                  >
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${share}%` }}
-                      transition={{ duration: 0.8, ease: "easeOut" }}
-                      className="h-full bg-teal-500"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
-          <div>
-            <h3 className="text-sm font-black text-slate-900">Submission Volume</h3>
-            <p className="text-[11px] text-slate-400 font-semibold mt-1">
-              Assessments completed per week · counts, not wellbeing scores
-            </p>
-          </div>
-          <div className="space-y-4">
-            {metricsLoading && <p className="text-xs font-bold text-slate-300">Loading…</p>}
-            {!metricsLoading && trend.length === 0 && (
-              <p className="text-xs font-semibold text-slate-400">
-                {!hasMetrics ? EM_DASH : "No submissions recorded yet."}
-              </p>
-            )}
-            {trend.slice(-6).map((p) =>
-              renderProgressBar(
-                "Week of " +
-                  new Date(p.date + "T00:00:00").toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                  }),
-                trendPeak > 0 ? Math.round((p.count / trendPeak) * 100) : 0,
-                "bg-indigo-500",
-                `${p.count}`
-              )
-            )}
-          </div>
-        </div>
-      </div>
-        </>
-      )}
     </motion.div>
   );
 
@@ -1117,7 +947,22 @@ export function UniversityDashboard() {
             {/* Tab Contents viewport */}
             <div className="min-h-[400px]">
               <AnimatePresence mode="wait">
-                {activeTab === 'overview' && renderOverviewTab()}
+                {activeTab === 'overview' && (
+                  <motion.div
+                    key="overview-tab"
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                  >
+                    <CampusOverview
+                      metrics={metrics}
+                      loading={metricsLoading}
+                      error={metricsError}
+                      loadedAt={metricsLoadedAt}
+                      onRetry={reloadMetrics}
+                    />
+                  </motion.div>
+                )}
                 {activeTab === 'previews' && !previewTab && renderPreviewsIndex()}
                 {activeTab === 'previews' && previewTab && (
                   <div key={`preview-${previewTab}`} className="space-y-4">
