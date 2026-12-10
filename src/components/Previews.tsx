@@ -27,17 +27,24 @@ interface Props {
 }
 
 export function Previews({ open, onOpen, onBack, returnFocusTo, focusOnMount }: Props) {
-  if (!open) return <PreviewIndex onOpen={onOpen} returnFocusTo={returnFocusTo} focusOnMount={focusOnMount} />;
+  if (!open)
+    return (
+      <>
+        <PrintSampleFooter />
+        <PreviewIndex onOpen={onOpen} returnFocusTo={returnFocusTo} focusOnMount={focusOnMount} />
+      </>
+    );
   const index = PREVIEW_ITEMS.findIndex((p) => p.id === open);
   const item = PREVIEW_ITEMS[index];
   const next = PREVIEW_ITEMS[index + 1];
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print:pb-10">
+      <PrintSampleFooter />
       <button
         type="button"
         ref={focusOnMount}
         onClick={onBack}
-        className="min-h-11 inline-flex items-center gap-2 text-xs font-bold text-teal-800 hover:underline bg-transparent border-none cursor-pointer p-0"
+        className="print:hidden min-h-11 inline-flex items-center gap-2 text-xs font-bold text-teal-800 hover:underline bg-transparent border-none cursor-pointer p-0"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All previews
       </button>
@@ -54,7 +61,7 @@ export function Previews({ open, onOpen, onBack, returnFocusTo, focusOnMount }: 
       {open === 'warning' && <EarlyWarningView />}
       {open === 'outcomes' && <OutcomesView />}
       {next && (
-        <div className="flex justify-end">
+        <div className="flex justify-end print:hidden">
           <button
             type="button"
             onClick={() => onOpen(next.id)}
@@ -68,6 +75,21 @@ export function Previews({ open, onOpen, onBack, returnFocusTo, focusOnMount }: 
   );
 }
 
+/**
+ * Printed on every page of a printed preview: Chrome and Firefox repeat `position: fixed`
+ * elements on each printed page, so a printout can never lose the sample marking.
+ */
+function PrintSampleFooter() {
+  return (
+    <p
+      data-testid="print-sample-footer"
+      className="hidden print:block fixed bottom-0 inset-x-0 border-t-2 border-amber-400 bg-amber-50 px-4 py-1.5 text-center text-xs font-black text-amber-900"
+    >
+      {SAMPLE_BANNER} · every figure is invented for a fictional campus
+    </p>
+  );
+}
+
 function SampleBanner({ children, sticky = true }: { children: ReactNode; sticky?: boolean }) {
   // On phones only the title line stays pinned, so the banner never covers a third of the screen;
   // the explanation follows it in the page.
@@ -75,7 +97,7 @@ function SampleBanner({ children, sticky = true }: { children: ReactNode; sticky
     <>
       <div
         role="note"
-        className={`${sticky ? 'sticky top-[4.5rem] z-20' : ''} bg-amber-50 border-2 border-amber-400 rounded-2xl px-4 sm:px-5 py-3 flex items-start gap-3 shadow-sm`}
+        className={`${sticky ? 'sticky top-[4.5rem] z-20 print:static' : ''} bg-amber-50 border-2 border-amber-400 rounded-2xl px-4 sm:px-5 py-3 flex items-start gap-3 shadow-sm`}
       >
         <ShieldAlert className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
         <div>
@@ -227,7 +249,7 @@ function EngagementView() {
         <Tile label="Pre-exam coverage" value="58%" caption="Students active in the two weeks before exams" />
         <Tile label="Returning students" value="46%" caption="Active students who came back 3 or more times" />
       </div>
-      <Card title="Active students by teaching week" caption="Share of enrolled students active each week, fictional campus">
+      <Card title="Active students by week of term" caption="Share of registered students active each week, fictional campus">
         <div role="group" aria-label="Choose a term" className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-xl p-1">
           {(Object.keys(ENGAGEMENT_SERIES) as (keyof typeof ENGAGEMENT_SERIES)[]).map((k) => (
             <button
@@ -271,7 +293,7 @@ function EngagementView() {
 function LandscapeView() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <Card title="Most-raised themes" caption="Share of reflections that mention each theme, fictional campus">
+      <Card title="Most-raised themes" caption="Share of check-ins where students picked each theme themselves, fictional campus">
         <div className="space-y-4">
           <Bar label="Academic pressure" value={88} />
           <Bar label="Loneliness and belonging" value={64} />
@@ -281,9 +303,9 @@ function LandscapeView() {
       </Card>
       <Card title="Peak pressure weeks" caption="Weeks with the highest share of heavy check-ins, fictional campus">
         <div className="space-y-4">
-          <Bar label="Teaching week 10 (before exams)" value={91} tone="rose" right="Highest" />
-          <Bar label="Results week" value={76} tone="amber" right="High" />
-          <Bar label="Teaching week 6 (project deadlines)" value={61} tone="amber" right="Raised" />
+          <Bar label="Week 10 of term (before exams)" value={91} tone="rose" right="Highest" />
+          <Bar label="Exam period" value={76} tone="amber" right="High" />
+          <Bar label="Week 6 of term (project deadlines)" value={61} tone="amber" right="Raised" />
         </div>
       </Card>
     </div>
@@ -293,7 +315,7 @@ function LandscapeView() {
 /* ---------- 3. Early Warning ---------- */
 
 const WARNINGS = [
-  { group: 'Year 3, Engineering', size: '340 students', signal: 'Stress rising', tone: 'rose', trend: '▲ 24% over 2 weeks', act: 'Offer counselor drop-ins and a study-skills session before exams' },
+  { group: 'Third-year students, Engineering', size: '340 students', signal: 'Stress rising', tone: 'rose', trend: '▲ 24% over 2 weeks', act: 'Offer counselor drop-ins and a study-skills session before exams' },
   { group: 'First-year undergraduates', size: '2,150 students', signal: 'Belonging falling', tone: 'amber', trend: '▼ 11% over 3 weeks', act: 'Run peer-connection events and promote TalkMindly group rooms' },
   { group: 'Doctoral researchers', size: '410 students', signal: 'Exhaustion rising', tone: 'amber', trend: '▲ 9% over 4 weeks', act: 'Share supervisor guidance on workload and signpost counselor time' },
 ] as const;
@@ -370,7 +392,7 @@ function OutcomesView() {
           <Bar label="Did not use WellMindly" value={86} tone="slate" right="86% continued" />
         </div>
         <p className="text-xs text-slate-600 leading-relaxed font-medium">
-          A comparison like this shows association, not cause. Producing it for your campus needs enrolment and withdrawal
+          A comparison like this shows association, not cause. Producing it for your campus needs registration and withdrawal
           records shared with WellMindly.
         </p>
       </Card>
@@ -388,7 +410,7 @@ function OutcomesView() {
         </p>
         <div className="bg-teal-50/60 rounded-2xl p-4 border border-teal-200 text-slate-800 text-xs leading-relaxed font-semibold flex gap-2">
           <Lightbulb className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
-          The idea it tests: reaching students early, through counselors and peer support, means fewer leave their studies.
+          What it helps you look for: whether students who use counselor and peer support continue their studies at a different rate from those who do not.
         </div>
       </Card>
     </div>

@@ -8,7 +8,7 @@ import { test, expect, METRICS_OPEN } from "./fixtures";
 
 const SAMPLE_BANNER = "Sample data — not your students";
 const ORDER = ["Engagement & Coverage", "Emotional Landscape", "Early Warning", "Outcomes & ROI"];
-const BANNED = /journey|wellness|mental health|resilien|transform|empower|\bcoach|FERPA|HIPAA|GDPR|\$|£|€|AED|tuition/i;
+const BANNED = /journey|wellness|mental health|resilien|transform|empower|\bcoach|FERPA|HIPAA|GDPR|\$|£|€|AED|tuition|enrol|faculty|teaching week|results week|escalat|\bYear \d/i;
 
 test("the demo walks through all four pages in order with Next", async ({ page, api, signIn, pageErrors }) => {
   api.json("GET", "/university/metrics", METRICS_OPEN);
@@ -55,4 +55,24 @@ test("the sample banner stays on screen while scrolling a preview on a phone", a
   expect(box.y).toBeLessThan(700);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a printed preview carries the sample marking on every page and drops the controls", async ({ page, api, signIn }) => {
+  api.json("GET", "/university/metrics", METRICS_OPEN);
+  await signIn();
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Previews" }).first().click();
+  await page.getByRole("button", { name: /^Outcomes/ }).click();
+  await page.emulateMedia({ media: "print" });
+
+  const footer = page.getByTestId("print-sample-footer");
+  await expect(footer).toBeVisible();
+  await expect(footer).toContainText(SAMPLE_BANNER);
+  // position: fixed is what makes the browser repeat it on every printed page.
+  expect(await footer.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+  await expect(page.getByRole("note").filter({ hasText: SAMPLE_BANNER })).toBeVisible();
+  await expect(page.getByRole("button", { name: "All previews" })).toBeHidden();
+
+  await page.emulateMedia({ media: "screen" });
+  await expect(footer).toBeHidden();
 });

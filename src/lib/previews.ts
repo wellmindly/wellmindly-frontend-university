@@ -39,7 +39,7 @@ export const PREVIEW_ITEMS: readonly PreviewItem[] = [
     blurb: 'Themes and pressure periods across a term.',
     shows: 'The themes students raise most often and the weeks when pressure peaks, across the whole cohort.',
     action: 'Plan workshops, counselor drop-ins and messages around the themes and weeks that matter most.',
-    needs: 'Theme extraction needs language analysis of student reflections and a term calendar to align weeks against.',
+    needs: 'Themes need students to pick, anonymously, what is on their mind when they check in, plus a term calendar. Staff never see or analyse what students write.',
   },
   {
     id: 'warning',
@@ -48,8 +48,8 @@ export const PREVIEW_ITEMS: readonly PreviewItem[] = [
     question: 'Where should we act first?',
     blurb: 'Groups of students where a signal is moving.',
     shows: 'Groups of 10 or more students where stress or belonging signals have moved, with a suggested response.',
-    action: 'Brief the relevant faculty or year lead and offer counselor time to that group before it escalates.',
-    needs: 'Group-level alerts need year of study and faculty on the student record, plus a weekly baseline.',
+    action: 'Let the relevant school, department or year lead know, and offer that group counselor time early.',
+    needs: 'Group-level alerts need year of study and school or department on the student record, plus a weekly baseline.',
   },
   {
     id: 'outcomes',
@@ -59,7 +59,7 @@ export const PREVIEW_ITEMS: readonly PreviewItem[] = [
     blurb: 'Retention and fee impact for a leadership pack.',
     shows: 'Whether students who use WellMindly continue their studies at a higher rate, and what that is worth.',
     action: 'Take the comparison to leadership when reviewing the support budget.',
-    needs: 'Retention needs enrolment and withdrawal records from your student registry, which WellMindly is not connected to.',
+    needs: 'Retention needs registration and withdrawal records from your student registry, which WellMindly is not connected to.',
   },
 ];
 
