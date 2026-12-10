@@ -72,6 +72,7 @@ test("a printed preview carries the sample marking on every page and drops the c
   expect(await footer.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
   await expect(page.getByRole("note").filter({ hasText: SAMPLE_BANNER })).toBeVisible();
   await expect(page.getByRole("button", { name: "All previews" })).toBeHidden();
+  await expect(page.getByRole("banner")).toBeHidden();
 
   await page.emulateMedia({ media: "screen" });
   await expect(footer).toBeHidden();
