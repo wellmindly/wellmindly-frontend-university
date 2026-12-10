@@ -106,7 +106,7 @@ export function CookieConsentBanner() {
           ref={bannerRef}
           role="region"
           aria-label="Cookie and Privacy Consent"
-          className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto max-w-4xl sm:bottom-4 sm:left-4 sm:right-4"
+          className="print:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto max-w-4xl sm:bottom-4 sm:left-4 sm:right-4"
         >
           {/* Compact on phones: it used to cover half the screen. Full wording from sm up. */}
           <div className="rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur-md sm:p-6">

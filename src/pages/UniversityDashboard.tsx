@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import api, { apiErrorMessage } from "../services/api";
 import type { UniversityMetrics } from "../types";
 import { usePageTitle } from '../lib/usePageTitle';
-import { quizReading } from "../lib/metrics";
+import { activityPeriods, formatCount, freshnessNote, glanceSentences, METRIC_EXPLANATIONS, quizReading } from "../lib/metrics";
 import { CampusOverview } from "../components/CampusOverview";
 import { Previews } from "../components/Previews";
 import { PREVIEW_ITEMS, type PreviewId } from "../lib/previews";
@@ -175,6 +175,17 @@ export function UniversityDashboard() {
       67
     );
     doc.text("License Type: Campus-Wide Beta", 20, 72);
+    if (mode === "live" && hasMetrics) {
+      const fresh = freshnessNote(metrics);
+      doc.text(
+        fresh
+          ? fresh.charAt(0).toUpperCase() + fresh.slice(1)
+          : "Figures as of " +
+              (metricsLoadedAt ?? new Date()).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+        20,
+        77
+      );
+    }
     doc.text(
       "Enrolled Students: " + (metrics?.totalStudents === null ? `Hidden (fewer than ${minCohort} students)` : num(metrics?.totalStudents)),
       110,
@@ -331,15 +342,76 @@ export function UniversityDashboard() {
       doc.text("• No assessments have been completed by this cohort yet.", 15, y5 + 6);
     }
 
-    // Footer
-    doc.setFontSize(7.5);
-    doc.setTextColor(148, 163, 184);
-    doc.text(
-      ("CONFIDENTIAL · PREPARED FOR " + campusName + " · POWERED BY WELLMINDLY").toUpperCase(),
-      15,
-      288
-    );
-    doc.text("Page 1 of 1", 185, 288);
+    // Live report only: the at-a-glance sentences, activity over time and what each figure
+    // means, flowing onto a second page when needed. Same helpers as Campus Overview, so the
+    // PDF and the screen always agree. Nothing is added when figures are withheld.
+    if (mode === "live" && hasMetrics && !suppressed) {
+      let y = y5 + 6 + Math.max(1, Math.min(quizzes.length, 8)) * 5 + 6;
+      const ensure = (h: number) => {
+        if (y + h > 278) {
+          doc.addPage();
+          y = 20;
+        }
+      };
+      const heading = (text: string) => {
+        ensure(22); // never leave a heading alone at the foot of a page
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(77, 41, 91);
+        doc.text(text, 15, y);
+        y += 6;
+        doc.setFont("Helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(71, 85, 105);
+      };
+      const bullet = (text: string) => {
+        const lines = doc.splitTextToSize("• " + text, 180) as string[];
+        ensure(lines.length * 4.2);
+        doc.text(lines, 15, y);
+        y += lines.length * 4.2 + 0.8;
+      };
+
+      heading("4. At a glance");
+      glanceSentences(metrics).forEach(bullet);
+
+      const periods = activityPeriods(metrics.submissionTrend ?? []);
+      if (periods.length > 0) {
+        y += 2;
+        heading("5. Assessments completed over time (latest periods)");
+        const latest = periods.slice(-10).reverse();
+        const peak = latest.reduce((m, p) => Math.max(m, p.count), 0);
+        latest.forEach((p) => {
+          ensure(5);
+          doc.text(p.label, 15, y);
+          doc.text(formatCount(p.count), 110, y, { align: "right" });
+          doc.setFillColor(13, 148, 136);
+          if (peak > 0) doc.rect(114, y - 2.6, Math.max(0.5, (p.count / peak) * 80), 3, "F");
+          y += 5;
+        });
+        bullet(`Quiet weeks are merged with the following weeks until each period covers at least ${minCohort} students.`);
+      }
+
+      y += 2;
+      heading("6. What these figures mean");
+      bullet(`Enrolled students: ${METRIC_EXPLANATIONS.enrolled}`);
+      bullet(`Cohort coverage: ${METRIC_EXPLANATIONS.coverage}`);
+      bullet(`Assessments completed: ${METRIC_EXPLANATIONS.completed}`);
+      bullet(`Every figure describes at least ${minCohort} students. A figure that would describe fewer, or could be worked out by subtraction, is withheld.`);
+    }
+
+    // Footer on every page
+    const pages = doc.getNumberOfPages();
+    for (let p = 1; p <= pages; p++) {
+      doc.setPage(p);
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(
+        ("CONFIDENTIAL · PREPARED FOR " + campusName + " · POWERED BY WELLMINDLY").toUpperCase(),
+        15,
+        288
+      );
+      doc.text(`Page ${p} of ${pages}`, 185, 288);
+    }
 
     const slug = campusName.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "") || "Campus";
     doc.save(`WellMindly_${slug}_${mode === "live" ? "Report" : "Sample_Pack"}.pdf`);
@@ -374,7 +446,7 @@ export function UniversityDashboard() {
           <div>
             <h4 className="font-bold text-slate-800 text-xs">Download your report</h4>
             <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
-              {campusName} · live aggregates only. Nothing in it is illustrative.
+              {campusName} · live aggregates only: headline figures, at a glance, participation per assessment, activity over time and what each figure means. Nothing in it is illustrative.
             </p>
           </div>
           <button
@@ -408,10 +480,10 @@ export function UniversityDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50/50 flex flex-col font-sans selection:bg-teal-100">
+    <div className="min-h-screen bg-slate-50/50 print:bg-white flex flex-col font-sans selection:bg-teal-100">
       
       {/* Top Navigation / App Bar */}
-      <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 shadow-sm">
+      <header className="print:hidden h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <motion.div
             whileHover={{ scale: 1.05, rotate: [0, -10, 10, 0] }}
@@ -474,7 +546,7 @@ export function UniversityDashboard() {
       <div className="flex-1 flex overflow-clip">
         
         {/* Sidebar */}
-        <aside className="w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between shrink-0 hidden md:flex">
+        <aside className="print:hidden w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between shrink-0 hidden md:flex">
           <div className="space-y-6">
             <div className="px-2">
               <span className="text-[9px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
@@ -552,7 +624,7 @@ export function UniversityDashboard() {
             {/* Mobile Tab Swiper Indicator */}
             <div
               ref={tabStripRef}
-              className="flex overflow-x-auto gap-2 py-1 md:hidden no-scrollbar border-b border-slate-100 pb-3 pr-8 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]"
+              className="print:hidden flex overflow-x-auto gap-2 py-1 md:hidden no-scrollbar border-b border-slate-100 pb-3 pr-8 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]"
             >
               {menuItems.map((item) => {
                 const active = activeTab === item.id;
@@ -587,6 +659,7 @@ export function UniversityDashboard() {
                       error={metricsError}
                       loadedAt={metricsLoadedAt}
                       onRetry={reloadMetrics}
+                      campusName={campusName}
                     />
                   </motion.div>
                 )}

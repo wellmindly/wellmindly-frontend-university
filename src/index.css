@@ -61,3 +61,19 @@
     }
   }
 }
+
+/* Printing Campus Overview ("Print or save as PDF"): plain white A4, no app chrome. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

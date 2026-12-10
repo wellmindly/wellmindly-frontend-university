@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Info, RefreshCw, Shield } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, Info, Printer, RefreshCw, Shield } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
 import type { UniversityMetrics } from '../types';
-import { activityPeriods, formatCount, freshnessNote, latestActivitySentence, quizReading } from '../lib/metrics';
+import { activityPeriods, formatCount, freshnessNote, glanceSentences, METRIC_EXPLANATIONS, quizReading } from '../lib/metrics';
 
 /**
  * Campus Overview: the one page of live figures. Everything here is read from
@@ -24,9 +24,32 @@ interface Props {
   /** When the figures on screen were fetched. */
   loadedAt: Date | null;
   onRetry: () => void;
+  /** Printed at the top of the page so a printed copy says whose figures these are. */
+  campusName: string;
 }
 
-export function CampusOverview({ metrics, loading, error, loadedAt, onRetry }: Props) {
+export function CampusOverview({ metrics, loading, error, loadedAt, onRetry, campusName }: Props) {
+  // A printed copy must carry every explanation, so collapsed sections open for printing
+  // and close again afterwards.
+  useEffect(() => {
+    const opened: HTMLDetailsElement[] = [];
+    const before = () => {
+      document.querySelectorAll<HTMLDetailsElement>('[data-print-open]:not([open])').forEach((d) => {
+        d.open = true;
+        opened.push(d);
+      });
+    };
+    const after = () => {
+      opened.splice(0).forEach((d) => (d.open = false));
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
+  }, []);
+
   if (loading && !metrics) return <OverviewSkeleton />;
 
   if (error || !metrics) {
@@ -95,6 +118,11 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry }: P
 
   return (
     <div className="space-y-6">
+      <p className="hidden print:block text-sm font-bold text-slate-900">
+        {campusName} · Campus Overview · printed{' '}
+        {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })} · anonymous aggregates of{' '}
+        {minCohort} or more students
+      </p>
       <p className="text-xs font-semibold text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
         {freshness ? (
           <span data-testid="freshness">{freshness.charAt(0).toUpperCase() + freshness.slice(1)}</span>
@@ -115,16 +143,24 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry }: P
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="print:hidden min-h-11 inline-flex items-center gap-1.5 text-teal-800 font-bold bg-transparent border-none cursor-pointer p-0 hover:underline"
+        >
+          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+          Print or save as PDF
+        </button>
       </p>
 
-      <Summary metrics={metrics} coverageHidden={coverageHidden} quizzes={quizzes} periods={periods} />
+      <Summary metrics={metrics} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatTile
           label="Enrolled Students"
           value={num(metrics.totalStudents)}
           caption={metrics.totalStudents === null ? hiddenCaption : 'Signed up with your campus email'}
-          explain="Students on WellMindly whose account is linked to your campus."
+          explain={METRIC_EXPLANATIONS.enrolled}
         />
         <StatTile
           label="Cohort Coverage"
@@ -137,19 +173,19 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry }: P
                 ? 'Hidden: could reveal a group under ten'
                 : `${num(participating)} have completed at least one`
           }
-          explain="Share of enrolled students who have completed at least one assessment."
+          explain={METRIC_EXPLANATIONS.coverage}
         />
         <StatTile
           label="Assessments Completed"
           value={num(metrics.totalSubmissions)}
           caption={metrics.totalSubmissions === null ? hiddenCaption : 'All time, all assessments'}
-          explain="Every completed assessment, counting repeats by the same student."
+          explain={METRIC_EXPLANATIONS.completed}
         />
         <StatTile
           label="Assessments In Use"
           value={formatCount(quizzes.length)}
           caption={`Each taken by ${minCohort} or more students`}
-          explain="Assessments taken by fewer students are left out to protect them."
+          explain={METRIC_EXPLANATIONS.inUse}
         />
       </div>
 
@@ -189,37 +225,8 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry }: P
   );
 }
 
-function Summary({
-  metrics,
-  coverageHidden,
-  quizzes,
-  periods,
-}: {
-  metrics: UniversityMetrics;
-  coverageHidden: boolean;
-  quizzes: UniversityMetrics['quizMetrics'];
-  periods: ReturnType<typeof activityPeriods>;
-}) {
-  const sentences: string[] = [];
-  const enrolled = metrics.totalStudents;
-  if (enrolled === 0) {
-    sentences.push('No students are affiliated with your campus yet.');
-  } else if (!coverageHidden && typeof metrics.participatingStudents === 'number' && typeof enrolled === 'number') {
-    sentences.push(
-      `${formatCount(metrics.participatingStudents)} of ${formatCount(enrolled)} enrolled students (${metrics.participationRate}%) have completed at least one assessment.`,
-    );
-  } else if (typeof enrolled === 'number') {
-    sentences.push(`${formatCount(enrolled)} students are enrolled. How many have taken part is hidden to protect a small group.`);
-  }
-  if (typeof metrics.totalSubmissions === 'number' && metrics.totalSubmissions > 0) {
-    const top = quizzes[0];
-    sentences.push(
-      `Together they have completed ${formatCount(metrics.totalSubmissions)} assessments` +
-        (top ? `; the most taken is ${top.title} (${formatCount(top.totalSubmissions)}).` : '.'),
-    );
-  }
-  const latest = latestActivitySentence(periods);
-  if (latest) sentences.push(latest.charAt(0).toUpperCase() + latest.slice(1));
+function Summary({ metrics }: { metrics: UniversityMetrics }) {
+  const sentences = glanceSentences(metrics);
   if (sentences.length === 0) return null;
 
   return (
@@ -309,7 +316,7 @@ function ActivityChart({ periods }: { periods: ReturnType<typeof activityPeriods
           The chart shows the latest {CHART_PERIODS} periods. The table lists all {formatCount(periods.length)}.
         </p>
       )}
-      <details>
+      <details data-print-open>
         <summary className="min-h-11 flex items-center text-xs font-bold text-teal-800 cursor-pointer select-none">
           Show as a table
         </summary>
@@ -415,7 +422,7 @@ function NextSteps({
   if (anyHidden) {
     steps.push(`Some figures are hidden because they would describe fewer than ${minCohort} students. They appear on their own as more students take part.`);
   }
-  steps.push('To brief leadership, download the live report from Reports. It contains only the live figures shown here.');
+  steps.push('To brief leadership, download the live report from Reports or print this page. Both contain only the live figures shown here.');
 
   return (
     <section aria-labelledby="next-heading" className="print:hidden bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4">
@@ -434,7 +441,7 @@ function NextSteps({
 /** Plain-language explanation of every way a figure can be hidden. No figures, only the threshold. */
 function ProtectionNote({ minCohort, open }: { minCohort: number; open: boolean }) {
   return (
-    <details open={open} className="bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3 break-inside-avoid">
+    <details open={open} data-print-open className="bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3 break-inside-avoid">
       <summary className="min-h-11 flex items-center gap-2 text-sm font-black text-slate-900 cursor-pointer select-none">
         <Info className="h-4 w-4 text-teal-700" aria-hidden="true" /> Why some figures are hidden
       </summary>
