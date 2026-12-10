@@ -114,3 +114,40 @@ export function freshnessNote(m: Pick<UniversityMetrics, 'asOf' | 'updateFrequen
   const daily = m.updateFrequency === 'daily' ? 'Updated daily · ' : '';
   return `${daily}figures rounded to the nearest 5 · includes activity up to ${formatDay(lastDay, true)} (UTC)`;
 }
+
+/** Plain-language meaning of each headline figure. Shown on screen and in the live PDF. */
+export const METRIC_EXPLANATIONS = {
+  enrolled: 'Students on WellMindly whose account is linked to your campus.',
+  coverage: 'Share of enrolled students who have completed at least one assessment.',
+  completed: 'Every completed assessment, counting repeats by the same student.',
+  inUse: 'Assessments taken by fewer students are left out to protect them.',
+} as const;
+
+/**
+ * "At a glance" sentences, built only from figures the API sent (a null is never filled in).
+ * Campus Overview and the live PDF both use this, so they always say the same thing.
+ */
+export function glanceSentences(metrics: UniversityMetrics): string[] {
+  const sentences: string[] = [];
+  const enrolled = metrics.totalStudents;
+  const coverageHidden = metrics.participationRate === null || metrics.participatingStudents === null;
+  if (enrolled === 0) {
+    sentences.push('No students are affiliated with your campus yet.');
+  } else if (!coverageHidden && typeof metrics.participatingStudents === 'number' && typeof enrolled === 'number') {
+    sentences.push(
+      `${formatCount(metrics.participatingStudents)} of ${formatCount(enrolled)} enrolled students (${metrics.participationRate}%) have completed at least one assessment.`,
+    );
+  } else if (typeof enrolled === 'number') {
+    sentences.push(`${formatCount(enrolled)} students are enrolled. How many have taken part is hidden to protect a small group.`);
+  }
+  if (typeof metrics.totalSubmissions === 'number' && metrics.totalSubmissions > 0) {
+    const top = [...(metrics.quizMetrics ?? [])].sort((a, b) => b.totalSubmissions - a.totalSubmissions)[0];
+    sentences.push(
+      `Together they have completed ${formatCount(metrics.totalSubmissions)} assessments` +
+        (top ? `; the most taken is ${top.title} (${formatCount(top.totalSubmissions)}).` : '.'),
+    );
+  }
+  const latest = latestActivitySentence(activityPeriods(metrics.submissionTrend ?? []));
+  if (latest) sentences.push(latest.charAt(0).toUpperCase() + latest.slice(1));
+  return sentences;
+}
