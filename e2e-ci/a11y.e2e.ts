@@ -64,3 +64,17 @@ test("dashboard header text, tabs and the report button meet 4.5:1", async ({ pa
   await expect(download).toBeEnabled();
   expect(await contrast(download)).toBeGreaterThanOrEqual(4.5);
 });
+
+for (const width of [768, 1024, 1440]) {
+  test(`sidebar tabs are at least 44 px tall at ${width}`, async ({ page, api, signIn }) => {
+    api.json("GET", "/university/metrics", METRICS_OPEN);
+    await signIn();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard");
+    const nav = page.locator("aside nav button");
+    await expect(nav).toHaveCount(3);
+    for (const box of await nav.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
+      expect(box).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

@@ -485,12 +485,10 @@ export function UniversityDashboard() {
       {/* Top Navigation / App Bar */}
       <header className="print:hidden h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <motion.div
-            whileHover={{ scale: 1.05, rotate: [0, -10, 10, 0] }}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md shadow-teal-600/10 cursor-pointer shrink-0"
-          >
-            <Building2 className="h-5 w-5" />
-          </motion.div>
+          {/* Not a control: no pointer cursor or hover motion that would suggest a click. */}
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md shadow-teal-600/10 shrink-0">
+            <Building2 className="h-5 w-5" aria-hidden="true" />
+          </div>
           <div className="flex items-baseline gap-3 min-w-0">
             <span className="font-extrabold text-slate-900 tracking-tight text-sm sm:text-base truncate">WellMindly University Portal</span>
             <span className="hidden lg:inline-flex shrink-0 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-extrabold border border-teal-100 uppercase tracking-wider">
@@ -510,12 +508,12 @@ export function UniversityDashboard() {
               <p className="text-[10px] font-bold text-slate-500 mt-1">{user?.email || "university@wellmindly.com"}</p>
             </div>
             
-            <motion.div 
-              whileHover={{ scale: 1.05 }}
-              className="h-9 w-9 rounded-xl bg-gradient-to-tr from-teal-600 to-teal-800 border border-teal-500 shadow-md flex items-center justify-center font-extrabold text-white text-xs cursor-pointer"
+            <div
+              title={`${user?.firstName || "University"} ${user?.lastName || "Admin"}`}
+              className="h-9 w-9 rounded-xl bg-gradient-to-tr from-teal-600 to-teal-800 border border-teal-500 shadow-md flex items-center justify-center font-extrabold text-white text-xs"
             >
               {(user?.firstName?.[0] || "U")}{(user?.lastName?.[0] || "A")}
-            </motion.div>
+            </div>
             
             <motion.button 
               whileHover={{ scale: 1.1, color: "var(--color-teal-700)" }}
@@ -533,7 +531,7 @@ export function UniversityDashboard() {
               whileTap={{ scale: 0.9 }}
               onClick={logout} 
               className="flex h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
-              title="Logout"
+              title="Log out"
               aria-label="Log out"
             >
               <LogOut className="h-5 w-5" />
@@ -563,7 +561,7 @@ export function UniversityDashboard() {
                     key={item.id}
                     onClick={() => selectTab(item.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer border-none text-left ${
+                    className={`w-full min-h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer border-none text-left ${
                       active
                         ? "bg-teal-50 text-teal-700 shadow-sm border border-teal-100/50"
                         : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
