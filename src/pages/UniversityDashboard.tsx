@@ -88,10 +88,10 @@ export function UniversityDashboard() {
     { id: 'reports' as const, label: 'Reports', icon: Download },
   ];
 
-  // Real campus identity: the endpoint's own value first, the token's domain as a fallback.
-  const campusName =
-    metrics?.university?.name ||
-    (user?.universityDomain ? user.universityDomain.split(".")[0].replace(/^./, (c) => c.toUpperCase()) + " University" : "Your campus");
+  // Only the name /university/metrics returns. A name guessed from the email domain
+  // ("Ci-campus University") was shown while loading and could be wrong.
+  const campusName = metrics?.university?.name || "Your campus";
+  const campusNameLoading = metricsLoading && !metrics?.university?.name;
 
   // null is the API's "fewer than the minimum cohort, withheld"; undefined is "no data
   // yet" (loading or failed). They are shown differently so a hidden figure is not
@@ -595,9 +595,13 @@ export function UniversityDashboard() {
         <aside className="print:hidden w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between shrink-0 hidden md:flex">
           <div className="space-y-6">
             <div className="px-2">
-              <span className="text-[10px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
-                {campusName}
-              </span>
+              {campusNameLoading ? (
+                <span data-testid="campus-name-loading" aria-hidden="true" className="block h-[23px] rounded-full bg-slate-100 animate-pulse" />
+              ) : (
+                <span data-testid="campus-name" className="text-[10px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
+                  {campusName}
+                </span>
+              )}
             </div>
             <nav className="space-y-1">
               {menuItems.map((item) => {

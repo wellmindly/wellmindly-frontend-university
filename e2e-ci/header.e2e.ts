@@ -19,3 +19,33 @@ for (const [width, text] of [[375, "WellMindly"], [639, "WellMindly"], [640, "We
     expect(await title(page).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   });
 }
+
+test.describe("sidebar campus name", () => {
+  test.beforeEach(async ({ page }) => page.setViewportSize({ width: 1024, height: 800 }));
+
+  test("is a placeholder while loading, then the API's name; never a guess from the domain", async ({ page, api, signIn }) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    api.on("GET", "/university/metrics", async (route) => {
+      await gate;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(METRICS_OPEN) });
+    });
+    await signIn();
+    await page.goto("/dashboard");
+    const aside = page.locator("aside");
+    await expect(aside.getByTestId("campus-name-loading")).toBeVisible();
+    await expect(page.getByText(/ci-campus university/i)).toHaveCount(0);
+    release();
+    await expect(aside.getByTestId("campus-name")).toHaveText("Ci Campus University");
+    await expect(aside.getByTestId("campus-name-loading")).toHaveCount(0);
+  });
+
+  test("reads \"Your campus\" when the figures fail to load", async ({ page, api, signIn }) => {
+    api.json("GET", "/university/metrics", { error: "Server error" }, 500);
+    await signIn();
+    await page.goto("/dashboard");
+    await expect(page.getByRole("alert").filter({ hasText: "Campus figures could not be loaded" })).toBeVisible();
+    await expect(page.locator("aside").getByTestId("campus-name")).toHaveText("Your campus");
+    await expect(page.getByText(/ci-campus university/i)).toHaveCount(0);
+  });
+});
