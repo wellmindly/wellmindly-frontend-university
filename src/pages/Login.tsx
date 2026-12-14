@@ -1,4 +1,4 @@
-import React, { useState, type FormEvent, type CSSProperties } from "react";
+import React, { useCallback, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2, KeyRound } from "lucide-react";
 import api, { apiErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
@@ -27,6 +27,11 @@ export function Login() {
   const navigate = useNavigate();
 
   const clearGlobal = () => globalError && setGlobalError(null);
+  // On a short phone the form is scrolled down to the button when the answer arrives;
+  // bring the banner above the card into view once its entrance has settled (instant,
+  // so reduced motion is respected).
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const revealBanner = useCallback(() => bannerRef.current?.scrollIntoView({ block: "nearest" }), []);
 
   const validate = () => {
     const next: { email?: string; password?: string } = {};
@@ -186,6 +191,8 @@ export function Login() {
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              ref={bannerRef}
+              onAnimationComplete={revealBanner}
               role="alert"
               className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 py-1 pl-4 pr-1 text-sm font-semibold text-red-800 shadow-lg shadow-red-100"
             >
@@ -212,6 +219,8 @@ export function Login() {
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              ref={bannerRef}
+              onAnimationComplete={revealBanner}
               role="alert"
               className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 py-1 pl-4 pr-1 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100"
             >

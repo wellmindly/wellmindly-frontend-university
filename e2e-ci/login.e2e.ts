@@ -74,22 +74,28 @@ test("an expired session on the dashboard returns to login", async ({ page, api,
   expect(await page.evaluate(() => localStorage.getItem("token"))).toBeNull();
 });
 
-test("on a short phone the sign-in error is on screen and its controls are 44 px", async ({ page, api }) => {
-  await page.setViewportSize({ width: 375, height: 667 });
-  api.json("POST", "/auth/login", { error: "Too many sign-in attempts. Wait 15 minutes, then try again." }, 429);
-  await page.goto("/login");
-  await page.locator("#email").fill("campus.admin@ci-campus.example.test");
-  await page.locator("#password").fill("not-a-real-password");
-  await page.locator("form").getByRole("button", { name: /sign in/i }).click();
+test.describe("short phone with the consent bar showing (page scrolls)", () => {
+  test.use({ cookieBar: "keep" });
+  for (const motion of ["no-preference", "reduce"] as const) test(`on a short phone the sign-in error is on screen and its controls are 44 px (motion: ${motion})`, async ({ page, api }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 375, height: 667 });
+    api.json("POST", "/auth/login", { error: "Too many sign-in attempts. Wait 15 minutes, then try again." }, 429);
+    await page.goto("/login");
+    await page.locator("#email").fill("campus.admin@ci-campus.example.test");
+    await page.locator("#password").fill("not-a-real-password");
+    // As on a phone with the keyboard or consent bar showing: scrolled down to the button.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.locator("form").getByRole("button", { name: /sign in/i }).click();
 
-  const alert = page.getByRole("alert").filter({ hasText: "Too many sign-in attempts." });
-  await expect(alert).toBeInViewport({ ratio: 1 });
-  // The banner scales in from 95 %, so measure once it has settled.
-  const dismiss = alert.getByRole("button", { name: "Dismiss error" });
-  await expect.poll(async () => Math.min((await dismiss.boundingBox())!.width, (await dismiss.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
-  const toggle = (await page.getByRole("button", { name: "Show password" }).boundingBox())!;
-  expect(toggle.width).toBeGreaterThanOrEqual(44);
-  expect(toggle.height).toBeGreaterThanOrEqual(44);
+    const alert = page.getByRole("alert").filter({ hasText: "Too many sign-in attempts." });
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    // The banner scales in from 95 %, so measure once it has settled.
+    const dismiss = alert.getByRole("button", { name: "Dismiss error" });
+    await expect.poll(async () => Math.min((await dismiss.boundingBox())!.width, (await dismiss.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    const toggle = (await page.getByRole("button", { name: "Show password" }).boundingBox())!;
+    expect(toggle.width).toBeGreaterThanOrEqual(44);
+    expect(toggle.height).toBeGreaterThanOrEqual(44);
+  });
 });
 
 test("the reset code field asks for a number pad and one-time-code autofill", async ({ page, api }) => {
