@@ -6,7 +6,9 @@ import {
   LogOut,
   Download,
   Shield,
-  Eye
+  Eye,
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react";
 import { openConsentPreferences } from "../lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
@@ -417,6 +419,24 @@ export function UniversityDashboard() {
     doc.save(`WellMindly_${slug}_${mode === "live" ? "Report" : "Sample_Pack"}.pdf`);
   };
 
+  // A failed PDF (e.g. jsPDF could not be fetched offline) used to fail silently.
+  const [reportBusy, setReportBusy] = useState<"live" | "sample" | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const downloadReport = async (mode: "live" | "sample") => {
+    setReportError(null);
+    setReportBusy(mode);
+    try {
+      await handleDownloadReport(mode);
+    } catch {
+      setReportError("The PDF could not be created. Check your connection and try again.");
+    } finally {
+      setReportBusy(null);
+    }
+  };
+  // Both PDFs are built from the live figures: without them a report would be all dashes.
+  const reportsUnavailable = !metricsLoading && !hasMetrics;
+  const downloadsDisabled = metricsLoading || reportsUnavailable || reportBusy !== null;
+
   const selectTab = (id: typeof activeTab) => {
     setActiveTab(id);
     setPreviewTab(null);
@@ -429,7 +449,7 @@ export function UniversityDashboard() {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -15 }}
-      className="max-w-2xl bg-white rounded-3xl border border-slate-200/80 shadow-sm p-8 space-y-6"
+      className="max-w-2xl bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-8 space-y-6"
     >
       <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
         <div className="h-12 w-12 bg-teal-50 text-teal-600 rounded-2xl flex items-center justify-center">
@@ -441,6 +461,30 @@ export function UniversityDashboard() {
         </div>
       </div>
 
+      {reportsUnavailable && (
+        <div role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-rose-900 leading-relaxed">
+              Your campus figures could not be loaded, so a report would have no figures in it. Try again, then download.
+            </p>
+            <button
+              type="button"
+              onClick={reloadMetrics}
+              className="min-h-11 inline-flex items-center gap-2 px-4 rounded-xl bg-white border border-rose-300 text-rose-900 text-xs font-bold cursor-pointer hover:bg-rose-100"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+      {reportError && (
+        <p role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 text-xs font-semibold text-rose-900">
+          {reportError}
+        </p>
+      )}
+
       <div className="space-y-4">
         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -450,12 +494,12 @@ export function UniversityDashboard() {
             </p>
           </div>
           <button
-            onClick={() => handleDownloadReport("live")}
-            disabled={metricsLoading}
+            onClick={() => downloadReport("live")}
+            disabled={downloadsDisabled}
             className="min-h-11 px-5 py-2.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10 shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{metricsLoading ? "Preparing…" : "Download your report"}</span>
+            <span>{metricsLoading ? "Loading figures…" : reportBusy === "live" ? "Preparing…" : "Download your report"}</span>
           </button>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -467,12 +511,12 @@ export function UniversityDashboard() {
             </p>
           </div>
           <button
-            onClick={() => handleDownloadReport("sample")}
-            disabled={metricsLoading}
+            onClick={() => downloadReport("sample")}
+            disabled={downloadsDisabled}
             className="min-h-11 px-5 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 rounded-xl text-xs font-bold transition-all border border-slate-300 flex items-center gap-2 cursor-pointer shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download sample pack</span>
+            <span>{reportBusy === "sample" ? "Preparing…" : "Download sample pack"}</span>
           </button>
         </div>
       </div>
