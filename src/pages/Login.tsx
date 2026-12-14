@@ -366,11 +366,9 @@ export function Login() {
               disabled={submitting}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="cursor-pointer mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold text-white transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-60 shadow-lg"
-              style={{
-                backgroundColor: accentColor,
-                boxShadow: `0 10px 25px -8px ${accentColor}`,
-              }}
+              className="cursor-pointer mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold text-white bg-teal-700 hover:bg-teal-800 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-60 shadow-lg"
+              // teal-700, not the accent: white on the accent was 3.4:1, under the 4.5:1 text minimum.
+              style={{ boxShadow: `0 10px 25px -8px ${accentColor}` }}
             >
               {submitting ? (
                 <>
@@ -385,7 +383,7 @@ export function Login() {
             </motion.button>
 
             {/* Bottom Links */}
-            <div className="flex items-center justify-between pt-2 text-xs font-semibold text-slate-400">
+            <div className="flex items-center justify-between pt-2 text-xs font-semibold text-slate-600">
               {mode === 'forgot-password' ? (
                 <button
                   type="button"
@@ -396,7 +394,7 @@ export function Login() {
                     setErrors({});
                     setGlobalError(null);
                   }}
-                  className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                  className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900 cursor-pointer border-none bg-transparent"
                 >
                   Back to Sign In
                 </button>
@@ -412,7 +410,7 @@ export function Login() {
                       setErrors({});
                       setGlobalError(null);
                     }}
-                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900 cursor-pointer border-none bg-transparent"
                   >
                     Forgot password?
                   </button>
@@ -422,7 +420,7 @@ export function Login() {
                     href="https://wellmindly.com/university"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600"
+                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900"
                   >
                     Request access
                   </a>
@@ -495,7 +493,7 @@ function Field({
           animate={{ opacity: 1, y: 0 }}
           id={`${id}-error`}
           role="alert"
-          className="mt-1.5 flex items-center gap-1 text-xs font-bold text-red-500"
+          className="mt-1.5 flex items-center gap-1 text-xs font-bold text-red-700"
         >
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           {error}

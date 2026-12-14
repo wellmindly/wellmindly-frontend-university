@@ -437,7 +437,7 @@ export function UniversityDashboard() {
         </div>
         <div>
           <h3 className="text-sm font-black text-slate-900">Reports</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">A4 PDFs for board papers. Choose the live report to share your figures.</p>
+          <p className="text-[11px] text-slate-500 font-semibold mt-1">A4 PDFs for board papers. Choose the live report to share your figures.</p>
         </div>
       </div>
 
@@ -452,7 +452,7 @@ export function UniversityDashboard() {
           <button
             onClick={() => handleDownloadReport("live")}
             disabled={metricsLoading}
-            className="min-h-11 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10 shrink-0"
+            className="min-h-11 px-5 py-2.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10 shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{metricsLoading ? "Preparing…" : "Download your report"}</span>
@@ -507,7 +507,7 @@ export function UniversityDashboard() {
           <div className="flex items-center gap-3">
             <div className="text-right hidden md:block">
               <p className="text-xs font-black text-slate-900 leading-none">{user?.firstName || "University"} {user?.lastName || "Admin"}</p>
-              <p className="text-[10px] font-bold text-slate-400 mt-1">{user?.email || "university@wellmindly.com"}</p>
+              <p className="text-[10px] font-bold text-slate-500 mt-1">{user?.email || "university@wellmindly.com"}</p>
             </div>
             
             <motion.div 
@@ -521,7 +521,7 @@ export function UniversityDashboard() {
               whileHover={{ scale: 1.1, color: "var(--color-teal-700)" }}
               whileTap={{ scale: 0.9 }}
               onClick={openConsentPreferences} 
-              className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-teal-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
+              className="flex h-11 w-11 items-center justify-center text-slate-500 hover:text-teal-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
               title="Cookie & Privacy Preferences"
               aria-label="Cookie and privacy preferences"
             >
@@ -532,7 +532,7 @@ export function UniversityDashboard() {
               whileHover={{ scale: 1.1, color: "var(--color-red-600)" }}
               whileTap={{ scale: 0.9 }}
               onClick={logout} 
-              className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-slate-600 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
+              className="flex h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
               title="Logout"
               aria-label="Log out"
             >
@@ -549,7 +549,7 @@ export function UniversityDashboard() {
         <aside className="print:hidden w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between shrink-0 hidden md:flex">
           <div className="space-y-6">
             <div className="px-2">
-              <span className="text-[9px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
+              <span className="text-[10px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
                 {campusName}
               </span>
             </div>
@@ -573,7 +573,7 @@ export function UniversityDashboard() {
                     <span className="flex-1">{item.label}</span>
                     {illustrative && (
                       <span
-                        className="text-[8px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0"
+                        className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0"
                         title="Layout preview — this tab is not wired to live data yet"
                       >
                         Sample
@@ -591,7 +591,7 @@ export function UniversityDashboard() {
             </div>
             <div className="text-left min-w-0">
               <p className="text-xs font-black text-slate-900 leading-none truncate">{user?.firstName || "University"} {user?.lastName || "Admin"}</p>
-              <p className="text-[9px] font-bold text-slate-400 mt-1 truncate">{user?.email || "university@wellmindly.com"}</p>
+              <p className="text-[10px] font-bold text-slate-500 mt-1 truncate">{user?.email || "university@wellmindly.com"}</p>
             </div>
           </div>
         </aside>
@@ -612,7 +612,7 @@ export function UniversityDashboard() {
                     ? `Preview: ${PREVIEW_ITEMS.find((i) => i.id === previewTab)?.label}`
                     : menuItems.find((i) => i.id === activeTab)?.label}
                 </h1>
-                <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
+                <p className="text-xs text-slate-500 font-semibold mt-1 flex items-center gap-1.5">
                   <ShieldAlert className="h-4.5 w-4.5 text-teal-600 shrink-0" />
                   Aggregates only. This portal never receives student names, emails, check-ins,
                   chat logs or individual answers.
@@ -634,7 +634,7 @@ export function UniversityDashboard() {
                     onClick={() => selectTab(item.id)}
                     aria-current={active ? "page" : undefined}
                     className={`min-h-11 px-3.5 py-2 rounded-xl text-[11px] font-black shrink-0 cursor-pointer border-none ${
-                      active ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-500"
+                      active ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {item.label}

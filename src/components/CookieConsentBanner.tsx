@@ -247,7 +247,7 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleSavePreferences}
-                  className="min-h-11 sm:min-h-0 rounded-xl bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 rounded-xl bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 cursor-pointer"
                 >
                   Save Choices
                 </button>
