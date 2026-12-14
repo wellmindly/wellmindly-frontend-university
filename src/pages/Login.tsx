@@ -1,5 +1,5 @@
-import React, { useState, type FormEvent, type CSSProperties } from "react";
-import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2 } from "lucide-react";
+import React, { useCallback, useRef, useState, type FormEvent, type CSSProperties } from "react";
+import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2, KeyRound } from "lucide-react";
 import api, { apiErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -27,6 +27,11 @@ export function Login() {
   const navigate = useNavigate();
 
   const clearGlobal = () => globalError && setGlobalError(null);
+  // On a short phone the form is scrolled down to the button when the answer arrives;
+  // bring the banner above the card into view once its entrance has settled (instant,
+  // so reduced motion is respected).
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const revealBanner = useCallback(() => bannerRef.current?.scrollIntoView({ block: "nearest" }), []);
 
   const validate = () => {
     const next: { email?: string; password?: string } = {};
@@ -84,7 +89,7 @@ export function Login() {
         role: 'UNIVERSITY'
       });
       setGlobalError(null);
-      setGlobalSuccess("Password has been reset successfully! Please sign in with your new password.");
+      setGlobalSuccess("Your password has been reset. Sign in with your new password.");
       setMode('login');
       setResetOtpSent(false);
       setOtp("");
@@ -178,17 +183,20 @@ export function Login() {
 
       <div className="relative w-full max-w-md">
         
-        {/* Global Error Banner */}
+        {/* Global Error Banner: in the flow above the card, so it stays on screen on short phones
+            (it used to sit absolutely above the card and was clipped off the top). */}
         <AnimatePresence>
           {globalError && (
             <motion.div
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              ref={bannerRef}
+              onAnimationComplete={revealBanner}
               role="alert"
-              className="absolute bottom-full mb-3 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-lg shadow-red-100 backdrop-blur-md z-20"
+              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 py-1 pl-4 pr-1 text-sm font-semibold text-red-800 shadow-lg shadow-red-100"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 py-2">
                 <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
                 <span>{globalError}</span>
               </div>
@@ -196,7 +204,7 @@ export function Login() {
                 type="button"
                 onClick={() => setGlobalError(null)}
                 aria-label="Dismiss error"
-                className="rounded-full p-1 text-red-500 hover:bg-red-100 transition-colors cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -211,10 +219,12 @@ export function Login() {
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              ref={bannerRef}
+              onAnimationComplete={revealBanner}
               role="alert"
-              className="absolute bottom-full mb-3 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100 backdrop-blur-md z-20"
+              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 py-1 pl-4 pr-1 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 py-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>{globalSuccess}</span>
               </div>
@@ -222,7 +232,7 @@ export function Login() {
                 type="button"
                 onClick={() => setGlobalSuccess(null)}
                 aria-label="Dismiss message"
-                className="rounded-full p-1 text-emerald-600 hover:bg-emerald-100 transition-colors cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -256,9 +266,9 @@ export function Login() {
             </motion.div>
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-900 leading-none">
-                Enterprise Access
+                University portal
               </h1>
-              <p className="text-xs text-slate-500 mt-1.5 font-medium [@media(max-height:699px)]:hidden">Secure portal authentication</p>
+              <p className="text-xs text-slate-500 mt-1.5 font-medium [@media(max-height:699px)]:hidden">Sign in with your university email</p>
             </div>
           </div>
 
@@ -267,7 +277,7 @@ export function Login() {
             {/* Email Field */}
             <Field
               id="email"
-              label="Enterprise Email Address"
+              label="University email"
               icon={<Mail className="h-4.5 w-4.5" />}
               error={errors.email}
               accentColor={accentColor}
@@ -277,7 +287,7 @@ export function Login() {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder="name@enterprise.com"
+                placeholder="name@your-campus-domain"
                 value={email}
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? "email-error" : undefined}
@@ -294,14 +304,16 @@ export function Login() {
             {mode === 'forgot-password' && resetOtpSent && (
               <Field
                 id="otp"
-                label="Verification Code (6-digit OTP)"
-                icon={<Building2 className="h-4.5 w-4.5" />}
+                label="Verification code (6 digits, from the email)"
+                icon={<KeyRound className="h-4.5 w-4.5" />}
                 error={errors.otp}
                 accentColor={accentColor}
               >
                 <input
                   id="otp"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   required
                   maxLength={6}
                   placeholder="123456"
@@ -322,7 +334,7 @@ export function Login() {
             {(mode !== 'forgot-password' || resetOtpSent) && (
               <Field
                 id="password"
-                label={mode === 'forgot-password' ? "New Password" : "Password"}
+                label={mode === 'forgot-password' ? "New password" : "Password"}
                 icon={<Lock className="h-4.5 w-4.5" />}
                 error={errors.password}
                 accentColor={accentColor}
@@ -332,7 +344,7 @@ export function Login() {
                     onClick={() => setShowPassword((s) => !s)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-2xl text-slate-500 hover:text-slate-700 transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
                   </button>
@@ -363,11 +375,9 @@ export function Login() {
               disabled={submitting}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="cursor-pointer mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold text-white transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 shadow-lg"
-              style={{
-                backgroundColor: accentColor,
-                boxShadow: `0 10px 25px -8px ${accentColor}`,
-              }}
+              className="cursor-pointer mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold text-white bg-teal-700 hover:bg-teal-800 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-60 shadow-lg"
+              // teal-700, not the accent: white on the accent was 3.4:1, under the 4.5:1 text minimum.
+              style={{ boxShadow: `0 10px 25px -8px ${accentColor}` }}
             >
               {submitting ? (
                 <>
@@ -376,13 +386,13 @@ export function Login() {
                 </>
               ) : (
                 mode === 'login' 
-                  ? "Sign In to Wellmindly" 
-                  : (resetOtpSent ? "Reset Password" : "Request Reset Code")
+                  ? "Sign in"
+                  : (resetOtpSent ? "Reset password" : "Send reset code")
               )}
             </motion.button>
 
             {/* Bottom Links */}
-            <div className="flex items-center justify-between pt-2 text-xs font-semibold text-slate-400">
+            <div className="flex items-center justify-between pt-2 text-xs font-semibold text-slate-600">
               {mode === 'forgot-password' ? (
                 <button
                   type="button"
@@ -393,9 +403,9 @@ export function Login() {
                     setErrors({});
                     setGlobalError(null);
                   }}
-                  className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                  className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900 cursor-pointer border-none bg-transparent"
                 >
-                  Back to Sign In
+                  Back to sign in
                 </button>
               ) : (
                 <>
@@ -409,7 +419,7 @@ export function Login() {
                       setErrors({});
                       setGlobalError(null);
                     }}
-                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600 cursor-pointer border-none bg-transparent"
+                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900 cursor-pointer border-none bg-transparent"
                   >
                     Forgot password?
                   </button>
@@ -419,7 +429,7 @@ export function Login() {
                     href="https://wellmindly.com/university"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-600"
+                    className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900"
                   >
                     Request access
                   </a>
@@ -492,7 +502,7 @@ function Field({
           animate={{ opacity: 1, y: 0 }}
           id={`${id}-error`}
           role="alert"
-          className="mt-1.5 flex items-center gap-1 text-xs font-bold text-red-500"
+          className="mt-1.5 flex items-center gap-1 text-xs font-bold text-red-700"
         >
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           {error}

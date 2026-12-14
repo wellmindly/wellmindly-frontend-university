@@ -6,7 +6,9 @@ import {
   LogOut,
   Download,
   Shield,
-  Eye
+  Eye,
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react";
 import { openConsentPreferences } from "../lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
@@ -86,10 +88,10 @@ export function UniversityDashboard() {
     { id: 'reports' as const, label: 'Reports', icon: Download },
   ];
 
-  // Real campus identity: the endpoint's own value first, the token's domain as a fallback.
-  const campusName =
-    metrics?.university?.name ||
-    (user?.universityDomain ? user.universityDomain.split(".")[0].replace(/^./, (c) => c.toUpperCase()) + " University" : "Your campus");
+  // Only the name /university/metrics returns. A name guessed from the email domain
+  // ("Ci-campus University") was shown while loading and could be wrong.
+  const campusName = metrics?.university?.name || "Your campus";
+  const campusNameLoading = metricsLoading && !metrics?.university?.name;
 
   // null is the API's "fewer than the minimum cohort, withheld"; undefined is "no data
   // yet" (loading or failed). They are shown differently so a hidden figure is not
@@ -417,6 +419,24 @@ export function UniversityDashboard() {
     doc.save(`WellMindly_${slug}_${mode === "live" ? "Report" : "Sample_Pack"}.pdf`);
   };
 
+  // A failed PDF (e.g. jsPDF could not be fetched offline) used to fail silently.
+  const [reportBusy, setReportBusy] = useState<"live" | "sample" | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const downloadReport = async (mode: "live" | "sample") => {
+    setReportError(null);
+    setReportBusy(mode);
+    try {
+      await handleDownloadReport(mode);
+    } catch {
+      setReportError("The PDF could not be created. Check your connection and try again.");
+    } finally {
+      setReportBusy(null);
+    }
+  };
+  // Both PDFs are built from the live figures: without them a report would be all dashes.
+  const reportsUnavailable = !metricsLoading && !hasMetrics;
+  const downloadsDisabled = metricsLoading || reportsUnavailable || reportBusy !== null;
+
   const selectTab = (id: typeof activeTab) => {
     setActiveTab(id);
     setPreviewTab(null);
@@ -429,7 +449,7 @@ export function UniversityDashboard() {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -15 }}
-      className="max-w-2xl bg-white rounded-3xl border border-slate-200/80 shadow-sm p-8 space-y-6"
+      className="max-w-2xl bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-8 space-y-6"
     >
       <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
         <div className="h-12 w-12 bg-teal-50 text-teal-600 rounded-2xl flex items-center justify-center">
@@ -437,9 +457,33 @@ export function UniversityDashboard() {
         </div>
         <div>
           <h3 className="text-sm font-black text-slate-900">Reports</h3>
-          <p className="text-[11px] text-slate-400 font-semibold mt-1">A4 PDFs for board papers. Choose the live report to share your figures.</p>
+          <p className="text-[11px] text-slate-500 font-semibold mt-1">A4 PDFs for board papers. Choose the live report to share your figures.</p>
         </div>
       </div>
+
+      {reportsUnavailable && (
+        <div role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-rose-900 leading-relaxed">
+              Your campus figures could not be loaded, so a report would have no figures in it. Try again, then download.
+            </p>
+            <button
+              type="button"
+              onClick={reloadMetrics}
+              className="min-h-11 inline-flex items-center gap-2 px-4 rounded-xl bg-white border border-rose-300 text-rose-900 text-xs font-bold cursor-pointer hover:bg-rose-100"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+      {reportError && (
+        <p role="alert" className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 text-xs font-semibold text-rose-900">
+          {reportError}
+        </p>
+      )}
 
       <div className="space-y-4">
         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -450,12 +494,12 @@ export function UniversityDashboard() {
             </p>
           </div>
           <button
-            onClick={() => handleDownloadReport("live")}
-            disabled={metricsLoading}
-            className="min-h-11 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10 shrink-0"
+            onClick={() => downloadReport("live")}
+            disabled={downloadsDisabled}
+            className="min-h-11 px-5 py-2.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all border-none flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-600/10 shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{metricsLoading ? "Preparing…" : "Download your report"}</span>
+            <span>{metricsLoading ? "Loading figures…" : reportBusy === "live" ? "Preparing…" : "Download your report"}</span>
           </button>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -467,12 +511,12 @@ export function UniversityDashboard() {
             </p>
           </div>
           <button
-            onClick={() => handleDownloadReport("sample")}
-            disabled={metricsLoading}
+            onClick={() => downloadReport("sample")}
+            disabled={downloadsDisabled}
             className="min-h-11 px-5 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 rounded-xl text-xs font-bold transition-all border border-slate-300 flex items-center gap-2 cursor-pointer shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download sample pack</span>
+            <span>{reportBusy === "sample" ? "Preparing…" : "Download sample pack"}</span>
           </button>
         </div>
       </div>
@@ -485,14 +529,16 @@ export function UniversityDashboard() {
       {/* Top Navigation / App Bar */}
       <header className="print:hidden h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <motion.div
-            whileHover={{ scale: 1.05, rotate: [0, -10, 10, 0] }}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md shadow-teal-600/10 cursor-pointer shrink-0"
-          >
-            <Building2 className="h-5 w-5" />
-          </motion.div>
+          {/* Not a control: no pointer cursor or hover motion that would suggest a click. */}
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md shadow-teal-600/10 shrink-0">
+            <Building2 className="h-5 w-5" aria-hidden="true" />
+          </div>
           <div className="flex items-baseline gap-3 min-w-0">
-            <span className="font-extrabold text-slate-900 tracking-tight text-sm sm:text-base truncate">WellMindly University Portal</span>
+            {/* Below 640 px the full title was cut to "WellMindly Unive…" beside the header buttons. */}
+            <span className="font-extrabold text-slate-900 tracking-tight text-sm sm:text-base truncate">
+              <span className="sm:hidden">WellMindly</span>
+              <span className="hidden sm:inline">WellMindly University Portal</span>
+            </span>
             <span className="hidden lg:inline-flex shrink-0 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-extrabold border border-teal-100 uppercase tracking-wider">
               Campus Administration
             </span>
@@ -507,21 +553,21 @@ export function UniversityDashboard() {
           <div className="flex items-center gap-3">
             <div className="text-right hidden md:block">
               <p className="text-xs font-black text-slate-900 leading-none">{user?.firstName || "University"} {user?.lastName || "Admin"}</p>
-              <p className="text-[10px] font-bold text-slate-400 mt-1">{user?.email || "university@wellmindly.com"}</p>
+              <p className="text-[10px] font-bold text-slate-500 mt-1">{user?.email || "university@wellmindly.com"}</p>
             </div>
             
-            <motion.div 
-              whileHover={{ scale: 1.05 }}
-              className="h-9 w-9 rounded-xl bg-gradient-to-tr from-teal-600 to-teal-800 border border-teal-500 shadow-md flex items-center justify-center font-extrabold text-white text-xs cursor-pointer"
+            <div
+              title={`${user?.firstName || "University"} ${user?.lastName || "Admin"}`}
+              className="h-9 w-9 rounded-xl bg-gradient-to-tr from-teal-600 to-teal-800 border border-teal-500 shadow-md flex items-center justify-center font-extrabold text-white text-xs"
             >
               {(user?.firstName?.[0] || "U")}{(user?.lastName?.[0] || "A")}
-            </motion.div>
+            </div>
             
             <motion.button 
               whileHover={{ scale: 1.1, color: "var(--color-teal-700)" }}
               whileTap={{ scale: 0.9 }}
               onClick={openConsentPreferences} 
-              className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-teal-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
+              className="flex h-11 w-11 items-center justify-center text-slate-500 hover:text-teal-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
               title="Cookie & Privacy Preferences"
               aria-label="Cookie and privacy preferences"
             >
@@ -532,8 +578,8 @@ export function UniversityDashboard() {
               whileHover={{ scale: 1.1, color: "var(--color-red-600)" }}
               whileTap={{ scale: 0.9 }}
               onClick={logout} 
-              className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-slate-600 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
-              title="Logout"
+              className="flex h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 transition-colors rounded-xl bg-slate-50 cursor-pointer border-none"
+              title="Log out"
               aria-label="Log out"
             >
               <LogOut className="h-5 w-5" />
@@ -549,9 +595,13 @@ export function UniversityDashboard() {
         <aside className="print:hidden w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between shrink-0 hidden md:flex">
           <div className="space-y-6">
             <div className="px-2">
-              <span className="text-[9px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
-                {campusName}
-              </span>
+              {campusNameLoading ? (
+                <span data-testid="campus-name-loading" aria-hidden="true" className="block h-[23px] rounded-full bg-slate-100 animate-pulse" />
+              ) : (
+                <span data-testid="campus-name" className="text-[10px] font-black text-teal-700 uppercase tracking-widest bg-teal-50 border border-teal-100 px-3 py-1 rounded-full block text-center truncate">
+                  {campusName}
+                </span>
+              )}
             </div>
             <nav className="space-y-1">
               {menuItems.map((item) => {
@@ -563,7 +613,7 @@ export function UniversityDashboard() {
                     key={item.id}
                     onClick={() => selectTab(item.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer border-none text-left ${
+                    className={`w-full min-h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer border-none text-left ${
                       active
                         ? "bg-teal-50 text-teal-700 shadow-sm border border-teal-100/50"
                         : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
@@ -573,7 +623,7 @@ export function UniversityDashboard() {
                     <span className="flex-1">{item.label}</span>
                     {illustrative && (
                       <span
-                        className="text-[8px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0"
+                        className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0"
                         title="Layout preview — this tab is not wired to live data yet"
                       >
                         Sample
@@ -591,7 +641,7 @@ export function UniversityDashboard() {
             </div>
             <div className="text-left min-w-0">
               <p className="text-xs font-black text-slate-900 leading-none truncate">{user?.firstName || "University"} {user?.lastName || "Admin"}</p>
-              <p className="text-[9px] font-bold text-slate-400 mt-1 truncate">{user?.email || "university@wellmindly.com"}</p>
+              <p className="text-[10px] font-bold text-slate-500 mt-1 truncate">{user?.email || "university@wellmindly.com"}</p>
             </div>
           </div>
         </aside>
@@ -612,7 +662,7 @@ export function UniversityDashboard() {
                     ? `Preview: ${PREVIEW_ITEMS.find((i) => i.id === previewTab)?.label}`
                     : menuItems.find((i) => i.id === activeTab)?.label}
                 </h1>
-                <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
+                <p className="text-xs text-slate-500 font-semibold mt-1 flex items-center gap-1.5">
                   <ShieldAlert className="h-4.5 w-4.5 text-teal-600 shrink-0" />
                   Aggregates only. This portal never receives student names, emails, check-ins,
                   chat logs or individual answers.
@@ -634,7 +684,7 @@ export function UniversityDashboard() {
                     onClick={() => selectTab(item.id)}
                     aria-current={active ? "page" : undefined}
                     className={`min-h-11 px-3.5 py-2 rounded-xl text-[11px] font-black shrink-0 cursor-pointer border-none ${
-                      active ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-500"
+                      active ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {item.label}
