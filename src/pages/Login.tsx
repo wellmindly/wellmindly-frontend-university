@@ -1,5 +1,5 @@
 import React, { useState, type FormEvent, type CSSProperties } from "react";
-import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2, KeyRound } from "lucide-react";
 import api, { apiErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -84,7 +84,7 @@ export function Login() {
         role: 'UNIVERSITY'
       });
       setGlobalError(null);
-      setGlobalSuccess("Password has been reset successfully! Please sign in with your new password.");
+      setGlobalSuccess("Your password has been reset. Sign in with your new password.");
       setMode('login');
       setResetOtpSent(false);
       setOtp("");
@@ -257,9 +257,9 @@ export function Login() {
             </motion.div>
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-900 leading-none">
-                Enterprise Access
+                University portal
               </h1>
-              <p className="text-xs text-slate-500 mt-1.5 font-medium [@media(max-height:699px)]:hidden">Secure portal authentication</p>
+              <p className="text-xs text-slate-500 mt-1.5 font-medium [@media(max-height:699px)]:hidden">Sign in with your university email</p>
             </div>
           </div>
 
@@ -268,7 +268,7 @@ export function Login() {
             {/* Email Field */}
             <Field
               id="email"
-              label="Enterprise Email Address"
+              label="University email"
               icon={<Mail className="h-4.5 w-4.5" />}
               error={errors.email}
               accentColor={accentColor}
@@ -278,7 +278,7 @@ export function Login() {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder="name@enterprise.com"
+                placeholder="name@your-campus-domain"
                 value={email}
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? "email-error" : undefined}
@@ -295,8 +295,8 @@ export function Login() {
             {mode === 'forgot-password' && resetOtpSent && (
               <Field
                 id="otp"
-                label="Verification Code (6-digit OTP)"
-                icon={<Building2 className="h-4.5 w-4.5" />}
+                label="Verification code (6 digits, from the email)"
+                icon={<KeyRound className="h-4.5 w-4.5" />}
                 error={errors.otp}
                 accentColor={accentColor}
               >
@@ -325,7 +325,7 @@ export function Login() {
             {(mode !== 'forgot-password' || resetOtpSent) && (
               <Field
                 id="password"
-                label={mode === 'forgot-password' ? "New Password" : "Password"}
+                label={mode === 'forgot-password' ? "New password" : "Password"}
                 icon={<Lock className="h-4.5 w-4.5" />}
                 error={errors.password}
                 accentColor={accentColor}
@@ -377,8 +377,8 @@ export function Login() {
                 </>
               ) : (
                 mode === 'login' 
-                  ? "Sign In to Wellmindly" 
-                  : (resetOtpSent ? "Reset Password" : "Request Reset Code")
+                  ? "Sign in"
+                  : (resetOtpSent ? "Reset password" : "Send reset code")
               )}
             </motion.button>
 
@@ -396,7 +396,7 @@ export function Login() {
                   }}
                   className="inline-flex min-h-11 items-center transition-colors hover:text-slate-900 cursor-pointer border-none bg-transparent"
                 >
-                  Back to Sign In
+                  Back to sign in
                 </button>
               ) : (
                 <>

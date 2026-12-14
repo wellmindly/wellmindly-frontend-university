@@ -60,8 +60,8 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry, cam
           <div>
             <p className="text-sm font-black text-rose-900">Campus figures could not be loaded</p>
             <p className="text-xs font-semibold text-rose-800 mt-1 leading-relaxed">
-              {error || 'Campus figures are unavailable right now.'} Nothing is wrong with your students' data; the
-              portal could not reach WellMindly. Try again in a moment.
+              {sentence(error || 'Campus figures are unavailable right now')} Nothing is wrong with your students' data;
+              the figures could not be fetched just now. Try again in a moment.
             </p>
           </div>
           <button
@@ -472,4 +472,10 @@ function OverviewSkeleton() {
       </div>
     </div>
   );
+}
+
+/** The API's message as a sentence: "Server error" read as "Server error Nothing is wrong…". */
+function sentence(text: string): string {
+  const t = text.trim();
+  return /[.!?…]$/.test(t) ? t : `${t}.`;
 }

@@ -18,14 +18,14 @@ test.describe("login page", () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/login");
 
-      await expect(page.getByRole("heading", { level: 1, name: "Enterprise Access" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "University portal" })).toBeVisible();
       const bar = page.getByRole("region", { name: "Cookie and Privacy Consent" });
       await expect(bar).toBeVisible();
 
-      await page.getByLabel("Enterprise Email Address").fill("campus.admin@ci-campus.example.test");
+      await page.getByLabel("University email").fill("campus.admin@ci-campus.example.test");
       await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
 
-      const signIn = page.getByRole("button", { name: "Sign In to Wellmindly" });
+      const signIn = page.getByRole("button", { name: "Sign in", exact: true });
       await signIn.scrollIntoViewIfNeeded();
       // The button must sit fully above the fixed consent bar, not behind it.
       const btn = (await signIn.boundingBox())!;
@@ -57,9 +57,9 @@ test("a successful sign-in lands on Campus Overview", async ({ page, api, pageEr
   api.json("GET", "/university/metrics", METRICS_OPEN);
 
   await page.goto("/login");
-  await page.getByLabel("Enterprise Email Address").fill("campus.admin@ci-campus.example.test");
+  await page.getByLabel("University email").fill("campus.admin@ci-campus.example.test");
   await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
-  await page.getByRole("button", { name: "Sign In to Wellmindly" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { level: 1, name: "Campus Overview" })).toBeVisible();

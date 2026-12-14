@@ -9,6 +9,8 @@ test("when campus figures fail to load, downloads wait and Try again recovers", 
   api.json("GET", "/university/metrics", { error: "Server error" }, 500);
   await signIn();
   await page.goto("/dashboard");
+  // The API's message reads as its own sentence before the explanation.
+  await expect(page.getByRole("alert").filter({ hasText: "Campus figures could not be loaded" })).toContainText("Server error. Nothing is wrong");
   await page.getByRole("button", { name: "Reports", exact: true }).first().click();
 
   const live = page.getByRole("button", { name: "Download your report" });
