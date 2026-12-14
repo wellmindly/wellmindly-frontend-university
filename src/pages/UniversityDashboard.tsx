@@ -534,7 +534,11 @@ export function UniversityDashboard() {
             <Building2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="flex items-baseline gap-3 min-w-0">
-            <span className="font-extrabold text-slate-900 tracking-tight text-sm sm:text-base truncate">WellMindly University Portal</span>
+            {/* Below 640 px the full title was cut to "WellMindly Unive…" beside the header buttons. */}
+            <span className="font-extrabold text-slate-900 tracking-tight text-sm sm:text-base truncate">
+              <span className="sm:hidden">WellMindly</span>
+              <span className="hidden sm:inline">WellMindly University Portal</span>
+            </span>
             <span className="hidden lg:inline-flex shrink-0 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-extrabold border border-teal-100 uppercase tracking-wider">
               Campus Administration
             </span>
