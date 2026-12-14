@@ -178,7 +178,8 @@ export function Login() {
 
       <div className="relative w-full max-w-md">
         
-        {/* Global Error Banner */}
+        {/* Global Error Banner: in the flow above the card, so it stays on screen on short phones
+            (it used to sit absolutely above the card and was clipped off the top). */}
         <AnimatePresence>
           {globalError && (
             <motion.div
@@ -186,9 +187,9 @@ export function Login() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               role="alert"
-              className="absolute bottom-full mb-3 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-lg shadow-red-100 backdrop-blur-md z-20"
+              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 py-1 pl-4 pr-1 text-sm font-semibold text-red-800 shadow-lg shadow-red-100"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 py-2">
                 <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
                 <span>{globalError}</span>
               </div>
@@ -196,7 +197,7 @@ export function Login() {
                 type="button"
                 onClick={() => setGlobalError(null)}
                 aria-label="Dismiss error"
-                className="rounded-full p-1 text-red-500 hover:bg-red-100 transition-colors cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -212,9 +213,9 @@ export function Login() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               role="alert"
-              className="absolute bottom-full mb-3 left-0 right-0 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100 backdrop-blur-md z-20"
+              className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 py-1 pl-4 pr-1 text-sm font-semibold text-emerald-800 shadow-lg shadow-emerald-100"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 py-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>{globalSuccess}</span>
               </div>
@@ -222,7 +223,7 @@ export function Login() {
                 type="button"
                 onClick={() => setGlobalSuccess(null)}
                 aria-label="Dismiss message"
-                className="rounded-full p-1 text-emerald-600 hover:bg-emerald-100 transition-colors cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -302,6 +303,8 @@ export function Login() {
                 <input
                   id="otp"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   required
                   maxLength={6}
                   placeholder="123456"
@@ -332,7 +335,7 @@ export function Login() {
                     onClick={() => setShowPassword((s) => !s)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-2xl text-slate-500 hover:text-slate-700 transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
                   </button>
@@ -363,7 +366,7 @@ export function Login() {
               disabled={submitting}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="cursor-pointer mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold text-white transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 shadow-lg"
+              className="cursor-pointer mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold text-white transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed disabled:opacity-60 shadow-lg"
               style={{
                 backgroundColor: accentColor,
                 boxShadow: `0 10px 25px -8px ${accentColor}`,
