@@ -132,7 +132,7 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={() => setShowModal(true)}
-                  className="min-h-11 sm:min-h-0 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer sm:border sm:border-slate-200 sm:bg-white"
+                  className="min-h-11 sm:pointer-fine:min-h-0 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer sm:border sm:border-slate-200 sm:bg-white"
                 >
                   <span className="flex items-center justify-center gap-1.5">
                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -142,14 +142,14 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleRejectAll}
-                  className="min-h-11 sm:min-h-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 cursor-pointer"
+                  className="min-h-11 sm:pointer-fine:min-h-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 cursor-pointer"
                 >
                   Essentials<span className="sr-only"> only, reject optional analytics</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAcceptAll}
-                  className="min-h-11 sm:min-h-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 cursor-pointer"
+                  className="min-h-11 sm:pointer-fine:min-h-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 cursor-pointer"
                 >
                   Accept all
                 </button>
@@ -240,14 +240,14 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleRejectAll}
-                  className="min-h-11 sm:min-h-0 rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                  className="min-h-11 sm:pointer-fine:min-h-0 rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
                 >
                   Reject Optional
                 </button>
                 <button
                   type="button"
                   onClick={handleSavePreferences}
-                  className="min-h-11 sm:min-h-0 rounded-xl bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 cursor-pointer"
+                  className="min-h-11 sm:pointer-fine:min-h-0 rounded-xl bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 cursor-pointer"
                 >
                   Save Choices
                 </button>
