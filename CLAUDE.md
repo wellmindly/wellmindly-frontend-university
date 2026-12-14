@@ -6,7 +6,8 @@ Super admins use admin.wellmindly.com (`wellmindly-admin`). This portal has no a
 
 ## Stack
 React 19, TypeScript ~6, Vite 8, Tailwind v4 (`@tailwindcss/vite`, CSS-first in `src/index.css`), react-router-dom 7,
-axios, framer-motion, jspdf (PDF report, loaded on demand), jwt-decode, lucide-react. ESLint 10 flat config. No test runner.
+axios, framer-motion, jspdf (PDF report, loaded on demand), jwt-decode, lucide-react. ESLint 10 flat config.
+Browser tests live in `e2e-ci/` (Playwright, API mocked, never touches a backend): `npm run build` then `npm run e2e:ci`.
 
 ## Commands
 ```bash
@@ -16,6 +17,7 @@ npm run dev                 # http://localhost:5176 (strictPort)
 npm run build               # tsc -b && vite build -> dist/
 npm run lint                # eslint .
 npm run preview
+VITE_API_URL=https://api.ci.invalid/api npm run build && npm run e2e:ci   # browser tests (CI runs them on every PR)
 ```
 Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:5000/api`).
 
@@ -52,7 +54,7 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - S3 sync to `university.wellmindly.com`: hashed `assets/` are immutable for a year; HTML is `no-cache`; `--delete` for the rest.
   Then CloudFront invalidation `/*` on distribution `E36RHEZKOKXO07`.
 - A merge to `main` is a production deploy.
-- `.github/workflows/ci.yml` runs `npm run build` and `npm run lint` on every pull request. Run both locally before pushing.
+- `.github/workflows/ci.yml` runs `npm run build`, `npm run lint` and the `e2e-ci` browser tests on every pull request. Run all three locally before pushing.
 
 ## Env vars (build time, `import.meta.env`)
 - `VITE_API_URL` (`src/services/api.ts`): unset in dev falls back to `http://localhost:5000/api`. Unset in a production build
