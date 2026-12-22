@@ -1,4 +1,4 @@
-import type { GroupDimension, MoodWeek } from '../types';
+import type { MoodWeek } from '../types';
 import { formatDay } from './metrics';
 
 /**
@@ -8,7 +8,7 @@ import { formatDay } from './metrics';
 
 export const MOOD_SCALE_NOTE = '1 = Awful, 2 = Down, 3 = Okay, 4 = Good, 5 = Great';
 
-export const OPTIONAL_DETAILS_NOTE = 'Year and faculty are optional; figures cover students who chose to share them';
+export const OPTIONAL_DETAILS_NOTE = 'Year of study is optional; figures by year cover students who chose to share it';
 
 const YEAR_LABELS: Record<string, string> = {
   FIRST: 'First year',
@@ -18,21 +18,10 @@ const YEAR_LABELS: Record<string, string> = {
   POSTGRADUATE: 'Postgraduate',
 };
 
-const FACULTY_LABELS: Record<string, string> = {
-  ARTS_HUMANITIES: 'Arts and humanities',
-  BUSINESS: 'Business',
-  ENGINEERING_TECH: 'Engineering and technology',
-  HEALTH_MEDICINE: 'Health and medicine',
-  LAW: 'Law',
-  SCIENCES: 'Sciences',
-  SOCIAL_SCIENCES: 'Social sciences',
-  OTHER: 'Other',
-};
-
 /** A group's label. The "not given" group covers "prefer not to say" and no answer. */
-export function groupLabel(dimension: GroupDimension, key: string, notGivenKey: string): string {
+export function groupLabel(key: string, notGivenKey: string): string {
   if (key === notGivenKey) return 'Not given';
-  return (dimension === 'yearOfStudy' ? YEAR_LABELS : FACULTY_LABELS)[key] ?? key;
+  return YEAR_LABELS[key] ?? key;
 }
 
 /** "Week of 28 Sep 2026". */

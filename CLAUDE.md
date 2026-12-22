@@ -27,7 +27,8 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - `src/pages/UniversityDashboard.tsx`: shell, Previews, Reports and the PDF. Campus Overview, the only live tab (`GET /university/metrics`), is
   `src/components/CampusOverview.tsx`; label and period helpers shared with the PDF are in `src/lib/metrics.ts`.
   Its Mood trends section (`src/components/MoodTrends.tsx`, labels in `src/lib/mood.ts`) shows `moodTrend` (12 complete weeks) and, with the
-  All / By year / By faculty picker, `GET /university/metrics?groupBy=…` (`groups`). One dimension at a time; hidden weeks, groups and bands
+  All students / By year picker, `GET /university/metrics?groupBy=yearOfStudy` (`groups`). Year is the only group view (the API refuses
+  faculty: two dimensions can be subtracted to isolate small groups); hidden weeks, groups and bands
   read "Hidden: fewer than 10 students"; mood bands are campus-wide only (the API never splits them by group).
   The four sample pages (Previews: Engagement, Landscape, Early Warning, Outcomes) are `src/components/Previews.tsx`, with order and demo copy in `src/lib/previews.ts`. They are a sales demo for a fictional campus: keep the
   sticky "Sample data — not your students" banner, invented numbers only, region-neutral wording (no currency, country or term system),
@@ -48,8 +49,8 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
   "not enough responses" state and never display `clusterAverage`.
 - Never add a view, export, tooltip, drill-down or table of individual students: no names, emails, per-student rows,
   single-student scores, min/max scores or check-in and chat content.
-- No cohort filters unless the server applies the same suppression to the filtered result. The only one is the year-or-faculty
-  group view, which the server suppresses across all groups of the chosen dimension; never combine two dimensions.
+- No cohort filters unless the server applies the same suppression to the filtered result. The only one is the year-of-study
+  group view, which the server suppresses across all year groups. Never add a second dimension (faculty or any other) or a cross filter.
 - Copy must stay true for the aggregates-only promise. Do not describe any sample figure as this campus's data.
 
 ## Deploy

@@ -3,8 +3,8 @@ import type { Page, Route } from "@playwright/test";
 import { test, expect, METRICS_OPEN, METRICS_SUPPRESSED } from "./fixtures";
 
 /* ============================================================================
-   Mood trends on Campus Overview: campus weeks, the one-at-a-time year or
-   faculty view, and every hidden state. The API decides what is hidden; the
+   Mood trends on Campus Overview: campus weeks, the by-year view (the only
+   group view), and every hidden state. The API decides what is hidden; the
    page shows "Hidden: fewer than 10 students" for each null, never a zero.
    ========================================================================= */
 
@@ -49,16 +49,6 @@ const YEAR_GROUPS = {
     { key: "NOT_GIVEN", hidden: false, students: 20, quizMetrics: [], moodTrend: groupWeeks(true) },
   ],
 };
-const FACULTY_GROUPS = {
-  dimension: "faculty",
-  notGivenKey: "NOT_GIVEN",
-  items: [
-    { key: "LAW", hidden: false, students: 30, quizMetrics: [], moodTrend: groupWeeks(true) },
-    { key: "SCIENCES", hidden: true, students: null, quizMetrics: [], moodTrend: groupWeeks(false) },
-    { key: "NOT_GIVEN", hidden: true, students: null, quizMetrics: [], moodTrend: groupWeeks(false) },
-  ],
-};
-
 const METRICS = { ...METRICS_OPEN, moodTrend: MOOD };
 
 /** Answers /university/metrics like the API: `groups` only when `groupBy` is asked for. */
@@ -70,7 +60,7 @@ function metricsRoute(seen: (string | null)[], fail: { yearOfStudy?: number } = 
       fail.yearOfStudy--;
       return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Internal server error" }) });
     }
-    const groups = groupBy === "yearOfStudy" ? YEAR_GROUPS : groupBy === "faculty" ? FACULTY_GROUPS : undefined;
+    const groups = groupBy === "yearOfStudy" ? YEAR_GROUPS : undefined;
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...METRICS, ...(groups ? { groups } : {}) }) });
   };
 }
@@ -99,7 +89,7 @@ test("campus weeks: average, bands and every hidden state", async ({ page, api, 
   await expect(oldest).toContainText(HIDDEN);
   await expect(oldest).not.toContainText("0%");
   // The group note only belongs to the group view.
-  await expect(mood).not.toContainText("Year and faculty are optional");
+  await expect(mood).not.toContainText("Year of study is optional");
   expect(seen).toEqual([null]);
   expect(pageErrors).toEqual([]);
 });
@@ -112,7 +102,7 @@ test("By year asks for that one dimension and shows hidden groups and weeks as h
   const mood = section(page);
 
   await mood.getByText("By year", { exact: true }).click();
-  await expect(mood).toContainText("Year and faculty are optional; figures cover students who chose to share them.");
+  await expect(mood).toContainText("Year of study is optional; figures by year cover students who chose to share it.");
   const groupsList = mood.getByRole("list").filter({ hasText: "First year" });
   await expect(groupsList.getByRole("listitem").filter({ hasText: "First year" })).toContainText("25");
   await expect(groupsList.getByRole("listitem").filter({ hasText: "Second year" })).toContainText(HIDDEN);
@@ -128,13 +118,12 @@ test("By year asks for that one dimension and shows hidden groups and weeks as h
   await expect(mood).toContainText("Mood bands are shown for the whole campus only");
   expect(seen).toEqual([null, "yearOfStudy"]);
 
-  // By faculty replaces it (never both); All students goes back without another request.
-  await mood.getByText("By faculty", { exact: true }).click();
-  await expect(mood.getByRole("list").filter({ hasText: "Law" })).toBeVisible();
-  await expect(mood).not.toContainText("First year");
+  // Year is the only group view: there is no faculty choice. All students goes back without another request.
+  await expect(mood.getByRole("radio")).toHaveCount(2);
+  await expect(mood).not.toContainText(/faculty/i);
   await mood.getByText("All students", { exact: true }).click();
   await expect(mood.getByRole("table")).toContainText("Week of Dec 14, 2026");
-  expect(seen).toEqual([null, "yearOfStudy", "faculty"]);
+  expect(seen).toEqual([null, "yearOfStudy"]);
   expect(pageErrors).toEqual([]);
 });
 
@@ -197,7 +186,7 @@ test("the live PDF carries the campus mood weeks, hidden ones as hidden", async 
   expect(text).toContain("3.5 out of 5");
   expect(text).toContain("Low hidden · Okay hidden · Good 35%");
   expect(text).toMatch(/Week of Sep 28, 2026\nHidden: fewer than 10 students/);
-  expect(text).not.toMatch(/First year|Law\b/);
+  expect(text).not.toMatch(/First year/);
 });
 
 test("a 403 on sign-in says the account cannot use this portal, not the server's words", async ({ page, api }) => {
@@ -217,15 +206,15 @@ test("on a 375 px phone the picker targets are 44 px and the page does not scrol
   await signIn();
   await page.goto("/dashboard");
   const mood = section(page);
-  for (const name of ["All students", "By year", "By faculty"]) {
+  for (const name of ["All students", "By year"]) {
     const box = (await mood.locator("label").filter({ hasText: name }).boundingBox())!;
     expect(box.height, name).toBeGreaterThanOrEqual(44);
   }
-  await mood.getByText("By faculty", { exact: true }).click();
+  await mood.getByText("By year", { exact: true }).click();
   await expect(mood.getByRole("table", { name: /Average mood per week/ })).toBeVisible();
   // Wide tables scroll inside their own region, never the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   // The radio is keyboard reachable and keeps one choice.
-  await expect(mood.getByRole("radio", { name: "By faculty" })).toBeChecked();
+  await expect(mood.getByRole("radio", { name: "By year" })).toBeChecked();
   await expect(mood.getByRole("radio", { name: "All students" })).not.toBeChecked();
 });

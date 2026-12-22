@@ -423,7 +423,7 @@ export function UniversityDashboard() {
           y += 5;
         });
         bullet(`Low = ${moodTrend.bands.find((b) => b.id === "low")?.label ?? "mostly low"}; Okay = mostly okay; Good = ${moodTrend.bands.find((b) => b.id === "good")?.label ?? "mostly good"}. Shares are of that week's students.`);
-        bullet(`A week, or a mood band within a week, with fewer than ${minCohort} students is hidden. Mood bands are never split by year or faculty.`);
+        bullet(`A week, or a mood band within a week, with fewer than ${minCohort} students is hidden. Mood bands are never split by year.`);
       }
 
       y += 2;

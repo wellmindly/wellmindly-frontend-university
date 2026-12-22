@@ -6,8 +6,9 @@ import { formatCount } from '../lib/metrics';
 import { anyMoodShown, groupLabel, MOOD_SCALE_NOTE, OPTIONAL_DETAILS_NOTE, ratingText, weekLabel } from '../lib/mood';
 
 /**
- * Mood trends: weekly campus mood from students' daily check-ins, and the same by year or by
- * faculty (one at a time). Shown exactly as the API sends it:
+ * Mood trends: weekly campus mood from students' daily check-ins, and the same by year of study.
+ * Year is the only group view: the API refuses any other (a second dimension could be subtracted
+ * from the first to isolate small groups). Shown exactly as the API sends it:
  *  - a hidden week, group or band reads "Hidden: fewer than 10 students", never zero;
  *  - band shares are campus-wide only; the API never splits them by group;
  *  - no per-student figure exists here.
@@ -18,7 +19,6 @@ type View = 'all' | GroupDimension;
 const VIEWS: { id: View; label: string }[] = [
   { id: 'all', label: 'All students' },
   { id: 'yearOfStudy', label: 'By year' },
-  { id: 'faculty', label: 'By faculty' },
 ];
 
 interface Props {
@@ -31,7 +31,7 @@ export function MoodTrends({ trend, minCohort }: Props) {
   const [groups, setGroups] = useState<GroupView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Only the latest request may update the view (switching quickly between year and faculty).
+  // Only the latest request may update the view (switching quickly between views).
   const latest = useRef(0);
 
   const load = (dimension: GroupDimension) => {
@@ -235,7 +235,7 @@ function MoodChart({ weeks }: { weeks: MoodWeek[] }) {
 }
 
 function GroupWeeks({ groups, hiddenCaption }: { groups: GroupView; hiddenCaption: string }) {
-  const label = (key: string) => groupLabel(groups.dimension, key, groups.notGivenKey);
+  const label = (key: string) => groupLabel(key, groups.notGivenKey);
   const weeks = groups.items[0]?.moodTrend ?? [];
   const anyWeek = groups.items.some((g) => anyMoodShown(g.moodTrend));
   return (

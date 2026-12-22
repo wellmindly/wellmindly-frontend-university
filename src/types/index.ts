@@ -85,7 +85,7 @@ export interface UniversityMetrics {
   updateFrequency?: 'daily' | string;
   /** Newer API only (wellmindly-backend #111): weekly campus mood from daily check-ins. */
   moodTrend?: MoodTrend;
-  /** Only when requested with `?groupBy=yearOfStudy` or `?groupBy=faculty`. */
+  /** Only when requested with `?groupBy=yearOfStudy` (the only group view the API offers). */
   groups?: GroupView;
 }
 
@@ -112,10 +112,10 @@ export interface MoodTrend {
   weeks: MoodWeek[];
 }
 
-export type GroupDimension = 'yearOfStudy' | 'faculty';
+export type GroupDimension = 'yearOfStudy';
 
 export interface GroupItem {
-  /** A year or faculty value, or `notGivenKey` for students who did not say. */
+  /** A year of study, or `notGivenKey` for students who did not say. */
   key: string;
   /** True when the whole group is withheld: every figure below is then null. */
   hidden: boolean;
