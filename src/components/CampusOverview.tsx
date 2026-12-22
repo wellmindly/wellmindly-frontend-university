@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Info, Printer, RefreshCw, Shield } from 'l
 import { useEffect, type ReactNode } from 'react';
 import type { UniversityMetrics } from '../types';
 import { activityPeriods, formatCount, freshnessNote, glanceSentences, METRIC_EXPLANATIONS, quizReading } from '../lib/metrics';
+import { MoodTrends } from './MoodTrends';
 
 /**
  * Campus Overview: the one page of live figures. Everything here is read from
@@ -99,6 +100,7 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry, cam
             </p>
           </div>
         </div>
+        {!noStudents && <MoodTrends trend={metrics.moodTrend} minCohort={minCohort} />}
         <ProtectionNote minCohort={minCohort} open />
       </div>
     );
@@ -212,6 +214,8 @@ export function CampusOverview({ metrics, loading, error, loadedAt, onRetry, cam
           <ParticipationList quizzes={quizzes} totalSubmissions={metrics.totalSubmissions} minCohort={minCohort} />
         </section>
       </div>
+
+      <MoodTrends trend={metrics.moodTrend} minCohort={minCohort} />
 
       <NextSteps
         coverage={coverageHidden ? null : coverage ?? null}
@@ -450,6 +454,7 @@ function ProtectionNote({ minCohort, open }: { minCohort: number; open: boolean 
         <li>"Hidden" means held back, not zero. It changes to a number once enough students take part.</li>
         <li>A figure is also hidden when it could be worked out by subtracting two others and would then describe fewer than {minCohort} students.</li>
         <li>Quiet weeks are merged with the following weeks until the period covers at least {minCohort} students.</li>
+        <li>Mood trends show complete weeks only. A week, a group or a mood band with fewer than {minCohort} students is hidden, and mood bands are never split by year or faculty.</li>
         <li>Your staff never see names, emails, individual answers, check-ins or chat messages.</li>
       </ul>
     </details>

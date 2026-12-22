@@ -122,7 +122,10 @@ export function isNetworkError(err: unknown): boolean {
  * (a lockout or a wrong-portal message), except server faults.
  */
 export const loginErrorMessage = (err: unknown): string => {
-  if (httpStatus(err) === 401) return apiErrorMessage(err, 'Incorrect email or password.');
+  const status = httpStatus(err);
+  if (status === 401) return apiErrorMessage(err, 'Incorrect email or password.');
+  // The account exists but is not a university account (the API says "Unauthorized role access").
+  if (status === 403) return "This account can't sign in to the University Portal.";
   return apiErrorMessage(err, 'Sign-in is not available right now. Please try again in a few minutes.');
 };
 
