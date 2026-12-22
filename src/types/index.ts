@@ -83,4 +83,49 @@ export interface UniversityMetrics {
    */
   asOf?: string;
   updateFrequency?: 'daily' | string;
+  /** Newer API only (wellmindly-backend #111): weekly campus mood from daily check-ins. */
+  moodTrend?: MoodTrend;
+  /** Only when requested with `?groupBy=yearOfStudy` (the only group view the API offers). */
+  groups?: GroupView;
+}
+
+export type MoodBandId = 'low' | 'okay' | 'good';
+
+/**
+ * One complete week (Monday to Sunday, UTC). `hidden` weeks, and every null figure, are
+ * "fewer than 10 students": never show them as zero.
+ */
+export interface MoodWeek {
+  weekStart: string;
+  hidden: boolean;
+  students: number | null;
+  /** Average of each student's weekly average, 1 (Awful) to 5 (Great), rounded to 0.5. */
+  averageRating: number | null;
+  /** Campus weeks only. Group weeks always send null (bands are never split by group). */
+  bands: { id: MoodBandId; share: number | null }[] | null;
+}
+
+export interface MoodTrend {
+  scale: { min: number; max: number };
+  bands: { id: MoodBandId; label: string }[];
+  /** The 12 complete weeks before the current one, oldest first. */
+  weeks: MoodWeek[];
+}
+
+export type GroupDimension = 'yearOfStudy';
+
+export interface GroupItem {
+  /** A year of study, or `notGivenKey` for students who did not say. */
+  key: string;
+  /** True when the whole group is withheld: every figure below is then null. */
+  hidden: boolean;
+  students: number | null;
+  quizMetrics: { quizId: string; title: string; totalSubmissions: number | null; averageScore: number | null }[];
+  moodTrend: MoodWeek[];
+}
+
+export interface GroupView {
+  dimension: GroupDimension;
+  notGivenKey: string;
+  items: GroupItem[];
 }

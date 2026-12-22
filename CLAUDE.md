@@ -26,26 +26,31 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - `src/pages/Login.tsx`: university sign-in and emailed-code password reset. Sends `role: 'UNIVERSITY'` to `/auth/login` and `/auth/reset-password`.
 - `src/pages/UniversityDashboard.tsx`: shell, Previews, Reports and the PDF. Campus Overview, the only live tab (`GET /university/metrics`), is
   `src/components/CampusOverview.tsx`; label and period helpers shared with the PDF are in `src/lib/metrics.ts`.
+  Its Mood trends section (`src/components/MoodTrends.tsx`, labels in `src/lib/mood.ts`) shows `moodTrend` (12 complete weeks) and, with the
+  All students / By year picker, `GET /university/metrics?groupBy=yearOfStudy` (`groups`). Year is the only group view (the API refuses
+  faculty: two dimensions can be subtracted to isolate small groups); hidden weeks, groups and bands
+  read "Hidden: fewer than 10 students"; mood bands are campus-wide only (the API never splits them by group).
   The four sample pages (Previews: Engagement, Landscape, Early Warning, Outcomes) are `src/components/Previews.tsx`, with order and demo copy in `src/lib/previews.ts`. They are a sales demo for a fictional campus: keep the
   sticky "Sample data — not your students" banner, invented numbers only, region-neutral wording (no currency, country or term system),
   no FERPA/HIPAA/GDPR claims, and "counselor" (never "coach"). PDF sections 3-4 of the sample pack are illustrative. Keep those badges.
 - `src/services/api.ts`: axios; base is `VITE_API_URL` normalised to end in `/api`. A 401 on an authenticated call outside `/auth/`
-  clears the session and redirects to `/login`, which then says "Your session expired. Please sign in again." (sessionStorage flag, also set when a stored token has run out). Use `apiErrorMessage()` for error text: it returns the connection sentence when nothing answered and the page's own fallback for 5xx, never raw server text. Sign-in uses `loginErrorMessage()` ("Incorrect…" only for a 401).
+  clears the session and redirects to `/login`, which then says "Your session expired. Please sign in again." (sessionStorage flag, also set when a stored token has run out). Use `apiErrorMessage()` for error text: it returns the connection sentence when nothing answered and the page's own fallback for 5xx, never raw server text. Sign-in uses `loginErrorMessage()` ("Incorrect…" only for a 401; a 403 says "This account can't sign in to the University Portal.").
 - `src/components/ErrorBoundary.tsx`: one around the routes and one around the dashboard tab content (sidebar and tabs stay; switching tabs clears it).
 - `src/context/AuthContext.tsx`: session in `localStorage` (`token`, `user`); JWT expiry is checked on load.
 - `src/components/ProtectedRoute.tsx`: role gate; other roles see a 403 page.
 - `src/types/index.ts`: API shapes, including the small-cohort contract (`suppressed`, `minCohortSize`, nullable fields).
-- `src/lib/analytics.ts`, `AnalyticsTracker.tsx`, `CookieConsentBanner.tsx`: consent-gated GA4 and Clarity.
+- `src/lib/analytics.ts`, `AnalyticsTracker.tsx`, `CookieConsentBanner.tsx`: consent-gated GA4 (`loadClarity` is a no-op here, so Clarity never loads).
 - Not imported: `src/App.css`, `src/assets/*`, `tailwind.config.js` (Tailwind v4 reads `src/index.css`). Check before deleting.
 
 ## Data-protection rules (binding)
 - Universities see aggregates for cohorts of at least 10 students. The backend enforces this (`MIN_COHORT_SIZE = 10` in
-  `wellmindly-backend` `src/routes/university.ts`) and returns `null` for any value that would describe fewer students.
+  `wellmindly-backend` `src/lib/universityCohort.ts`, used by `src/routes/university.ts`) and returns `null` for any value that would describe fewer students.
 - `null` means hidden, not zero. Show it as "Hidden: fewer than 10 students" (`hiddenCaption`). When `suppressed` is true, show the
   "not enough responses" state and never display `clusterAverage`.
 - Never add a view, export, tooltip, drill-down or table of individual students: no names, emails, per-student rows,
   single-student scores, min/max scores or check-in and chat content.
-- No cohort filters unless the server applies the same suppression to the filtered result.
+- No cohort filters unless the server applies the same suppression to the filtered result. The only one is the year-of-study
+  group view, which the server suppresses across all year groups. Never add a second dimension (faculty or any other) or a cross filter.
 - Copy must stay true for the aggregates-only promise. Do not describe any sample figure as this campus's data.
 
 ## Deploy

@@ -12,6 +12,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { openConsentPreferences } from "../lib/analytics";
+import { anyMoodShown, MOOD_SCALE_NOTE, ratingText, weekLabel } from "../lib/mood";
 import { motion, AnimatePresence } from "framer-motion";
 import api, { apiErrorMessage } from "../services/api";
 import type { UniversityMetrics } from "../types";
@@ -348,7 +349,12 @@ export function UniversityDashboard() {
     // Live report only: the at-a-glance sentences, activity over time and what each figure
     // means, flowing onto a second page when needed. Same helpers as Campus Overview, so the
     // PDF and the screen always agree. Nothing is added when figures are withheld.
-    if (mode === "live" && hasMetrics && !suppressed) {
+    // Mood trends are counted separately from assessments, so they can appear even when the
+    // assessment figures are withheld.
+    const moodTrend = metrics?.moodTrend;
+    const moodShown = anyMoodShown(moodTrend?.weeks);
+    if (mode === "live" && hasMetrics && (!suppressed || moodShown)) {
+      let section = 4;
       let y = y5 + 6 + Math.max(1, Math.min(quizzes.length, 8)) * 5 + 6;
       const ensure = (h: number) => {
         if (y + h > 278) {
@@ -374,13 +380,14 @@ export function UniversityDashboard() {
         y += lines.length * 4.2 + 0.8;
       };
 
-      heading("4. At a glance");
-      glanceSentences(metrics).forEach(bullet);
-
-      const periods = activityPeriods(metrics.submissionTrend ?? []);
+      const periods = suppressed ? [] : activityPeriods(metrics.submissionTrend ?? []);
+      if (!suppressed) {
+        heading(`${section++}. At a glance`);
+        glanceSentences(metrics).forEach(bullet);
+      }
       if (periods.length > 0) {
         y += 2;
-        heading("5. Assessments completed over time (latest periods)");
+        heading(`${section++}. Assessments completed over time (latest periods)`);
         const latest = periods.slice(-10).reverse();
         const peak = latest.reduce((m, p) => Math.max(m, p.count), 0);
         latest.forEach((p) => {
@@ -394,11 +401,37 @@ export function UniversityDashboard() {
         bullet(`Quiet weeks are merged with the following weeks until each period covers at least ${minCohort} students.`);
       }
 
+      if (moodTrend && moodShown) {
+        y += 2;
+        heading(`${section++}. Mood trends (whole campus, by week)`);
+        bullet(`Average of students' daily mood check-ins (${MOOD_SCALE_NOTE}). Each student counts once a week. Newest week first.`);
+        [...moodTrend.weeks].reverse().forEach((w) => {
+          ensure(5);
+          doc.text(weekLabel(w), 15, y);
+          if (w.hidden || w.averageRating === null) {
+            doc.text(`Hidden: fewer than ${minCohort} students`, 70, y);
+          } else {
+            doc.text(ratingText(w.averageRating), 70, y);
+            // Short labels so the line fits the page; the key is in the bullet below.
+            const short: Record<string, string> = { low: "Low", okay: "Okay", good: "Good" };
+            const parts = moodTrend.bands.map((b) => {
+              const share = w.bands?.find((x) => x.id === b.id)?.share ?? null;
+              return `${short[b.id] ?? b.label} ${share === null ? "hidden" : `${share}%`}`;
+            });
+            doc.text(parts.join(" · "), 98, y);
+          }
+          y += 5;
+        });
+        bullet(`Low = ${moodTrend.bands.find((b) => b.id === "low")?.label ?? "mostly low"}; Okay = mostly okay; Good = ${moodTrend.bands.find((b) => b.id === "good")?.label ?? "mostly good"}. Shares are of that week's students.`);
+        bullet(`A week, or a mood band within a week, with fewer than ${minCohort} students is hidden. Mood bands are never split by year.`);
+      }
+
       y += 2;
-      heading("6. What these figures mean");
+      heading(`${section}. What these figures mean`);
       bullet(`Enrolled students: ${METRIC_EXPLANATIONS.enrolled}`);
       bullet(`Cohort coverage: ${METRIC_EXPLANATIONS.coverage}`);
       bullet(`Assessments completed: ${METRIC_EXPLANATIONS.completed}`);
+      if (moodShown) bullet("Mood trends: the weekly average of students' daily check-ins on a 1 to 5 scale, complete weeks only.");
       bullet(`Every figure describes at least ${minCohort} students. A figure that would describe fewer, or could be worked out by subtraction, is withheld.`);
     }
 
