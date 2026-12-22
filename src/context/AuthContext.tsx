@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import type { User } from '../types';
+import { markSessionExpired } from '../services/api';
 
 // ------- Types -------
 
@@ -56,6 +57,8 @@ function readStoredSession(): { token: string | null; user: User | null } {
       // Corrupt user blob: fall through and clear it.
     }
   }
+  // A session that was there but has run out: tell the sign-in page why it is shown.
+  if (storedToken && isTokenExpired(storedToken)) markSessionExpired();
   // Clear stale / expired / corrupt data
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);

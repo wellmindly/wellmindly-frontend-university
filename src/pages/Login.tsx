@@ -1,6 +1,6 @@
-import React, { useCallback, useRef, useState, type FormEvent, type CSSProperties } from "react";
+import React, { useCallback, useEffect, useRef, useState, type FormEvent, type CSSProperties } from "react";
 import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, X, Building2, KeyRound } from "lucide-react";
-import api, { apiErrorMessage } from "../services/api";
+import api, { apiErrorMessage, clearSessionExpired, loginErrorMessage, sessionExpiredFlagged, SESSION_EXPIRED_MESSAGE } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { Navigate, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,6 +22,11 @@ export function Login() {
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [globalSuccess, setGlobalSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Shown once after an expired or rejected session sent the user here.
+  const [sessionExpired, setSessionExpired] = useState(sessionExpiredFlagged);
+  useEffect(() => {
+    clearSessionExpired();
+  }, []);
 
   const { loginSuccess, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
@@ -103,6 +108,7 @@ export function Login() {
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
+    setSessionExpired(false);
     setGlobalError(null);
     setGlobalSuccess(null);
     
@@ -129,7 +135,7 @@ export function Login() {
       loginSuccess(token, user);
       navigate('/dashboard'); // redirect on success
     } catch (err) {
-      setGlobalError(apiErrorMessage(err, "Incorrect or invalid credentials."));
+      setGlobalError(loginErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -183,6 +189,16 @@ export function Login() {
 
       <div className="relative w-full max-w-md">
         
+        {sessionExpired && !globalError && (
+          <div
+            role="status"
+            className="mb-3 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"
+          >
+            <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" aria-hidden="true" />
+            <span>{SESSION_EXPIRED_MESSAGE}</span>
+          </div>
+        )}
+
         {/* Global Error Banner: in the flow above the card, so it stays on screen on short phones
             (it used to sit absolutely above the card and was clipped off the top). */}
         <AnimatePresence>

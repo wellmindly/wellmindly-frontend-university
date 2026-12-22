@@ -30,7 +30,8 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
   sticky "Sample data — not your students" banner, invented numbers only, region-neutral wording (no currency, country or term system),
   no FERPA/HIPAA/GDPR claims, and "counselor" (never "coach"). PDF sections 3-4 of the sample pack are illustrative. Keep those badges.
 - `src/services/api.ts`: axios; base is `VITE_API_URL` normalised to end in `/api`. A 401 on an authenticated call outside `/auth/`
-  clears the session and redirects to `/login`. Use `apiErrorMessage()` for error text.
+  clears the session and redirects to `/login`, which then says "Your session expired. Please sign in again." (sessionStorage flag, also set when a stored token has run out). Use `apiErrorMessage()` for error text: it returns the connection sentence when nothing answered and the page's own fallback for 5xx, never raw server text. Sign-in uses `loginErrorMessage()` ("Incorrect…" only for a 401).
+- `src/components/ErrorBoundary.tsx`: one around the routes and one around the dashboard tab content (sidebar and tabs stay; switching tabs clears it).
 - `src/context/AuthContext.tsx`: session in `localStorage` (`token`, `user`); JWT expiry is checked on load.
 - `src/components/ProtectedRoute.tsx`: role gate; other roles see a 403 page.
 - `src/types/index.ts`: API shapes, including the small-cohort contract (`suppressed`, `minCohortSize`, nullable fields).

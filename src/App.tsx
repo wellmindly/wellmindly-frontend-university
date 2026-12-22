@@ -7,6 +7,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { UniversityDashboard } from './pages/UniversityDashboard';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
         <BrowserRouter>
           <AnalyticsTracker />
           <CookieConsentBanner />
+          <ErrorBoundary>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route
@@ -28,6 +30,7 @@ function App() {
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </AuthProvider>
     </MotionConfig>
