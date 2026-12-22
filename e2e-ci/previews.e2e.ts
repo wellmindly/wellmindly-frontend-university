@@ -35,7 +35,8 @@ test("the demo walks through all four pages in order with Next", async ({ page, 
     if (next) await page.getByRole("button", { name: `Next: ${next}` }).click();
     else await expect(page.getByRole("button", { name: /^Next:/ })).toHaveCount(0);
   }
-  expect(api.calls.filter((c) => c !== "GET /university/metrics")).toEqual([]);
+  // The staff notice check (GET /university/me/notice) carries no student data.
+  expect(api.calls.filter((c) => c !== "GET /university/metrics" && c !== "GET /university/me/notice")).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
 

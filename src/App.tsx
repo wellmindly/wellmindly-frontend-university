@@ -8,6 +8,7 @@ import { UniversityDashboard } from './pages/UniversityDashboard';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { StaffNotice } from './components/StaffNotice';
 
 function App() {
   return (
@@ -23,6 +24,8 @@ function App() {
               path="/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['UNIVERSITY']}>
+                  {/* Staff acceptable-use notice: shown until accepted, and again when its text changes. */}
+                  <StaffNotice />
                   <UniversityDashboard />
                 </ProtectedRoute>
               }

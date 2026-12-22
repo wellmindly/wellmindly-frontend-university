@@ -36,6 +36,10 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - `src/services/api.ts`: axios; base is `VITE_API_URL` normalised to end in `/api`. A 401 on an authenticated call outside `/auth/`
   clears the session and redirects to `/login`, which then says "Your session expired. Please sign in again." (sessionStorage flag, also set when a stored token has run out). Use `apiErrorMessage()` for error text: it returns the connection sentence when nothing answered and the page's own fallback for 5xx, never raw server text. Sign-in uses `loginErrorMessage()` ("Incorrect…" only for a 401; a 403 says "This account can't sign in to the University Portal.").
 - `src/components/ErrorBoundary.tsx`: one around the routes and one around the dashboard tab content (sidebar and tabs stay; switching tabs clears it).
+- `src/components/StaffNotice.tsx`: the staff acceptable-use notice ("Before you start"), mounted with the dashboard route. Shown until
+  `GET /university/me/notice` says this text's version was accepted; "I understand" posts `{ version: NOTICE_VERSION }`. Change the text,
+  `NOTICE_VERSION` and the backend's `POLICY_VERSIONS.university_staff_notice` together. A failed check never blocks the portal, a server
+  version other than `NOTICE_VERSION` shows nothing (separate deploys and rollbacks must not lock staff out), a 409 on accept closes it with a reload hint, and after any other failed save "Continue for now" closes it for the session without recording anything.
 - `src/context/AuthContext.tsx`: session in `localStorage` (`token`, `user`); JWT expiry is checked on load.
 - `src/components/ProtectedRoute.tsx`: role gate; other roles see a 403 page.
 - `src/types/index.ts`: API shapes, including the small-cohort contract (`suppressed`, `minCohortSize`, nullable fields).
