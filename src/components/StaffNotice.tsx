@@ -9,11 +9,16 @@ import api, { apiErrorMessage } from '../services/api';
  * (`GET/POST /university/me/notice`, a ConsentRecord with document 'university_staff_notice').
  *
  * NOTICE_VERSION identifies the text below. Change both together, and change
- * `POLICY_VERSIONS.university_staff_notice` in wellmindly-backend in the same release: the server
- * refuses (409) an acceptance of any other version, so an old portal cannot accept new text.
+ * `POLICY_VERSIONS.university_staff_notice` in wellmindly-backend in the same release.
+ * The backend and the portal deploy separately (and either can be rolled back), so a version
+ * mismatch must never lock staff out:
+ *  - if the server's version is not NOTICE_VERSION, the notice is not shown at all (this portal
+ *    has no text the server would accept); it is shown once both sides match again;
+ *  - if accepting still gets a 409 (the server changed in between), the notice closes for this
+ *    session and a short hint asks for a reload.
  *
- * Dialog pattern: role="dialog", aria-modal, labelled and described, focus moves in, Tab stays
- * inside, focus returns afterwards. Escape does not close it: the notice has to be accepted.
+ * Dialog pattern: role="alertdialog", aria-modal, labelled and described, focus moves in, Tab
+ * stays inside, focus returns afterwards. Escape does not close it: the notice has to be accepted.
  */
 export const NOTICE_VERSION = '2026-12-22';
 
@@ -22,7 +27,7 @@ export const NOTICE_BODY =
   "This portal shows campus figures for groups of 10 or more students. It never shows individual students. Please keep these figures within your university's student-support work, do not try to identify any student from them, and do not share your sign-in with anyone. Questions: Runita@wellmindly.com.";
 export const NOTICE_BUTTON = 'I understand';
 
-type Status = { state: 'checking' } | { state: 'open' } | { state: 'closed' };
+type Status = { state: 'checking' } | { state: 'open' } | { state: 'closed' } | { state: 'stale' };
 
 export function StaffNotice() {
   const [status, setStatus] = useState<Status>({ state: 'checking' });
@@ -37,9 +42,10 @@ export function StaffNotice() {
       .get<{ version: string; accepted: boolean }>('/university/me/notice')
       .then(({ data }) => {
         if (cancelled) return;
-        // Shown unless this exact text was accepted. A newer server version than this portal knows
-        // still shows this text; accepting it then gets a 409 that asks for a reload.
-        setStatus({ state: data.accepted && data.version === NOTICE_VERSION ? 'closed' : 'open' });
+        // Shown only when the server asks for exactly this text and it has not been accepted. Any
+        // other version (a newer or rolled-back backend) shows nothing rather than a notice that
+        // could never be accepted.
+        setStatus({ state: data.version === NOTICE_VERSION && !data.accepted ? 'open' : 'closed' });
       })
       .catch(() => {
         if (cancelled) return;
@@ -90,6 +96,21 @@ export function StaffNotice() {
     };
   }, [open]);
 
+  if (status.state === 'stale') {
+    return (
+      <div role="status" className="fixed bottom-4 inset-x-4 z-[60] mx-auto max-w-lg flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-lg">
+        <p className="flex-1 text-xs font-semibold text-amber-900">This notice has been updated. Please reload the page to read the new version.</p>
+        <button
+          type="button"
+          onClick={() => setStatus({ state: 'closed' })}
+          className="min-h-11 px-3 rounded-lg text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+        >
+          Dismiss
+        </button>
+      </div>
+    );
+  }
+
   if (!open) return null;
 
   const accept = async () => {
@@ -100,7 +121,9 @@ export function StaffNotice() {
       setStatus({ state: 'closed' });
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 409) {
-        setError('This notice has been updated. Please reload the page and read it again.');
+        // The server's version changed after the check: never trap the user behind a notice
+        // that cannot be accepted. Close it for this session and ask for a reload.
+        setStatus({ state: 'stale' });
       } else {
         setError(apiErrorMessage(err, 'Could not save your answer. Please try again.'));
       }
@@ -113,7 +136,7 @@ export function StaffNotice() {
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
       <div
         ref={panelRef}
-        role="dialog"
+        role="alertdialog"
         aria-modal="true"
         aria-labelledby="staff-notice-title"
         aria-describedby="staff-notice-body"

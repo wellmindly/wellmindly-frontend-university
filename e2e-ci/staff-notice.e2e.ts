@@ -25,7 +25,7 @@ test("shown after sign-in until accepted, with the exact text, and stored on the
   await signIn();
   await page.goto("/dashboard");
 
-  const dialog = page.getByRole("dialog", { name: TITLE });
+  const dialog = page.getByRole("alertdialog", { name: TITLE });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
   await expect(dialog.getByRole("heading", { name: TITLE })).toBeVisible();
@@ -52,18 +52,38 @@ test("not shown again once accepted", async ({ page, api, signIn }) => {
   await signIn();
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: TITLE })).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: TITLE })).toHaveCount(0);
 });
 
-test("a new version on the server is shown again; accepting old text is refused with a reload message", async ({ page, api, signIn }) => {
-  api.json("GET", "/university/me/notice", { version: "2027-01-15", accepted: false });
+test("a server version this portal does not have shows no notice, so staff are never locked out", async ({ page, api, signIn }) => {
+  // A newer backend (or a rolled-back portal), and an older backend (or a rolled-back API).
+  for (const version of ["2027-01-15", "2026-11-01"]) {
+    api.json("GET", "/university/me/notice", { version, accepted: false });
+    await signIn();
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("alertdialog", { name: TITLE })).toHaveCount(0);
+    await page.getByRole("button", { name: "Reports" }).first().click();
+    await expect(page.getByRole("button", { name: "Download your report" })).toBeVisible();
+  }
+  expect(api.count("POST", "/university/me/notice")).toBe(0);
+});
+
+test("a 409 on accept (version changed in between) closes the notice with a reload hint; the portal stays usable", async ({ page, api, signIn }) => {
+  api.json("GET", "/university/me/notice", { version: VERSION, accepted: false });
   api.json("POST", "/university/me/notice", { error: "This notice has been updated.", version: "2027-01-15" }, 409);
   await signIn();
   await page.goto("/dashboard");
-  const dialog = page.getByRole("dialog", { name: TITLE });
+  const dialog = page.getByRole("alertdialog", { name: TITLE });
   await dialog.getByRole("button", { name: "I understand" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("This notice has been updated. Please reload the page and read it again.");
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  const hint = page.getByRole("status").filter({ hasText: "This notice has been updated. Please reload the page to read the new version." });
+  await expect(hint).toBeVisible();
+  // Nothing covers the page: the tabs work.
+  await page.getByRole("button", { name: "Reports" }).first().click();
+  await expect(page.getByRole("button", { name: "Download your report" })).toBeVisible();
+  await hint.getByRole("button", { name: "Dismiss" }).click();
+  await expect(hint).toHaveCount(0);
 });
 
 test("a failed save keeps the notice open with a plain message, and a retry works", async ({ page, api, signIn }) => {
@@ -71,7 +91,7 @@ test("a failed save keeps the notice open with a plain message, and a retry work
   api.json("POST", "/university/me/notice", { error: "Internal server error" }, 500);
   await signIn();
   await page.goto("/dashboard");
-  const dialog = page.getByRole("dialog", { name: TITLE });
+  const dialog = page.getByRole("alertdialog", { name: TITLE });
   await dialog.getByRole("button", { name: "I understand" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Could not save your answer. Please try again.");
   api.json("POST", "/university/me/notice", { version: VERSION, accepted: true });
@@ -84,11 +104,11 @@ test("never blocks the portal when the API cannot answer (older API or offline)"
   await signIn();
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: TITLE })).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: TITLE })).toHaveCount(0);
   api.on("GET", "/university/me/notice", (route) => route.abort("internetdisconnected"));
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: TITLE })).toHaveCount(0);
+  await expect(page.getByRole("alertdialog", { name: TITLE })).toHaveCount(0);
 });
 
 test("on a 375 px phone the notice fits and its button is 44 px", async ({ page, api, signIn }) => {
@@ -96,7 +116,7 @@ test("on a 375 px phone the notice fits and its button is 44 px", async ({ page,
   api.json("GET", "/university/me/notice", { version: VERSION, accepted: false });
   await signIn();
   await page.goto("/dashboard");
-  const dialog = page.getByRole("dialog", { name: TITLE });
+  const dialog = page.getByRole("alertdialog", { name: TITLE });
   await expect(dialog).toBeInViewport({ ratio: 1 });
   const box = (await dialog.getByRole("button", { name: "I understand" }).boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
