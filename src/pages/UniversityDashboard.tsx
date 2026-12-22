@@ -1,3 +1,4 @@
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -69,7 +70,7 @@ export function UniversityDashboard() {
       } catch (err) {
         if (!cancelled) {
           setMetricsError(
-            apiErrorMessage(err, "Campus metrics are unavailable. Check your connection and try again.")
+            apiErrorMessage(err, "Campus figures are unavailable right now. Please try again in a few minutes.")
           );
         }
       } finally {
@@ -456,7 +457,7 @@ export function UniversityDashboard() {
           <Download className="w-6 h-6" />
         </div>
         <div>
-          <h3 className="text-sm font-black text-slate-900">Reports</h3>
+          <h2 className="text-sm font-black text-slate-900">Reports</h2>
           <p className="text-[11px] text-slate-500 font-semibold mt-1">A4 PDFs for board papers. Choose the live report to share your figures.</p>
         </div>
       </div>
@@ -488,7 +489,7 @@ export function UniversityDashboard() {
       <div className="space-y-4">
         <div className="bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h4 className="font-bold text-slate-800 text-xs">Download your report</h4>
+            <h3 className="font-bold text-slate-800 text-xs">Download your report</h3>
             <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
               {campusName} · live aggregates only: headline figures, at a glance, participation per assessment, activity over time and what each figure means. Nothing in it is illustrative.
             </p>
@@ -504,7 +505,7 @@ export function UniversityDashboard() {
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h4 className="font-bold text-slate-800 text-xs">Download sample pack</h4>
+            <h3 className="font-bold text-slate-800 text-xs">Download sample pack</h3>
             <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
               Your live figures plus two illustrative sections (marked inside the PDF) that show
               reports still to come. Not for sharing as results.
@@ -695,6 +696,7 @@ export function UniversityDashboard() {
 
             {/* Tab Contents viewport */}
             <div className="min-h-[400px]">
+              <ErrorBoundary level={2} resetKey={`${activeTab}-${previewTab ?? ''}`}>
               <AnimatePresence mode="wait">
                 {activeTab === 'overview' && (
                   <motion.div
@@ -731,6 +733,7 @@ export function UniversityDashboard() {
                 )}
                 {activeTab === 'reports' && renderReportsTab()}
               </AnimatePresence>
+              </ErrorBoundary>
             </div>
 
           </motion.div>

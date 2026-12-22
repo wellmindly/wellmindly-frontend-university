@@ -33,3 +33,19 @@ test("with a mouse at 1024 the buttons stay compact", async ({ page }) => {
   const box = (await bar.getByRole("button", { name: "Accept all" }).boundingBox())!;
   expect(box.height).toBeLessThan(44);
 });
+
+// The banner must be true for this portal: Google Analytics only (Clarity never loads here),
+// plain words, and no compliance claims.
+test("cookie banner and choices describe Google Analytics only, with no compliance claims", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/login");
+  const banner = page.getByRole("region", { name: "Cookie and Privacy Consent" });
+  await expect(banner.getByRole("heading", { name: "Cookies on the University Portal" })).toBeVisible();
+  await expect(banner).toContainText("Google Analytics counts which pages are opened");
+  const banned = /clarity|telemetry|clinical|FERPA|HIPAA|GDPR|\bSSO\b|compliant/i;
+  expect(await banner.innerText()).not.toMatch(banned);
+  await banner.getByRole("button", { name: "Options" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Google Analytics");
+  expect(await dialog.innerText()).not.toMatch(banned);
+});
