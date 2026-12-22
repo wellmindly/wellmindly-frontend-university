@@ -99,6 +99,28 @@ test("a failed save keeps the notice open with a plain message, and a retry work
   await expect(dialog).toHaveCount(0);
 });
 
+test("a save that keeps failing offers Continue for now, which records nothing and frees the portal", async ({ page, api, signIn }) => {
+  api.json("GET", "/university/me/notice", { version: VERSION, accepted: false });
+  api.json("POST", "/university/me/notice", { error: "Internal server error" }, 500);
+  await signIn();
+  await page.goto("/dashboard");
+  const dialog = page.getByRole("alertdialog", { name: TITLE });
+  await expect(dialog.getByRole("button", { name: "Continue for now" })).toHaveCount(0);
+  for (let i = 0; i < 3; i++) {
+    await dialog.getByRole("button", { name: "I understand" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Could not save your answer. Please try again.");
+  }
+  expect(api.count("POST", "/university/me/notice")).toBe(3);
+  await dialog.getByRole("button", { name: "Continue for now" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.count("POST", "/university/me/notice")).toBe(3); // nothing recorded
+  await page.getByRole("button", { name: "Reports" }).first().click();
+  await expect(page.getByRole("button", { name: "Download your report" })).toBeVisible();
+  // Not accepted, so it is asked again next time.
+  await page.reload();
+  await expect(page.getByRole("alertdialog", { name: TITLE })).toBeVisible();
+});
+
 test("never blocks the portal when the API cannot answer (older API or offline)", async ({ page, api, signIn }) => {
   // Unmocked: the CI mock answers 404, as an API without the route would.
   await signIn();

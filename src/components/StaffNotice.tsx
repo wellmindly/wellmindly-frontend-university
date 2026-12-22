@@ -15,7 +15,9 @@ import api, { apiErrorMessage } from '../services/api';
  *  - if the server's version is not NOTICE_VERSION, the notice is not shown at all (this portal
  *    has no text the server would accept); it is shown once both sides match again;
  *  - if accepting still gets a 409 (the server changed in between), the notice closes for this
- *    session and a short hint asks for a reload.
+ *    session and a short hint asks for a reload;
+ *  - after any other failed save, "Continue for now" closes it for this session without recording
+ *    anything, so it is asked again at the next sign-in.
  *
  * Dialog pattern: role="alertdialog", aria-modal, labelled and described, focus moves in, Tab
  * stays inside, focus returns afterwards. Escape does not close it: the notice has to be accepted.
@@ -157,7 +159,19 @@ export function StaffNotice() {
             {error}
           </p>
         )}
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          {error && (
+            // A save that keeps failing (5xx, 429, offline) must not trap staff. This closes the
+            // notice for this session only and records nothing, so it comes back next sign-in.
+            <button
+              type="button"
+              onClick={() => setStatus({ state: 'closed' })}
+              disabled={saving}
+              className="min-h-11 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-bold cursor-pointer disabled:opacity-60"
+            >
+              Continue for now
+            </button>
+          )}
           <button
             type="button"
             onClick={accept}

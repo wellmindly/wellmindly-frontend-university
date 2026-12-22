@@ -35,7 +35,7 @@ Local backend: `wellmindly-backend` on :5000 (`VITE_API_URL=http://localhost:500
 - `src/components/StaffNotice.tsx`: the staff acceptable-use notice ("Before you start"), mounted with the dashboard route. Shown until
   `GET /university/me/notice` says this text's version was accepted; "I understand" posts `{ version: NOTICE_VERSION }`. Change the text,
   `NOTICE_VERSION` and the backend's `POLICY_VERSIONS.university_staff_notice` together. A failed check never blocks the portal, a server
-  version other than `NOTICE_VERSION` shows nothing (separate deploys and rollbacks must not lock staff out), and a 409 on accept closes it with a reload hint.
+  version other than `NOTICE_VERSION` shows nothing (separate deploys and rollbacks must not lock staff out), a 409 on accept closes it with a reload hint, and after any other failed save "Continue for now" closes it for the session without recording anything.
 - `src/context/AuthContext.tsx`: session in `localStorage` (`token`, `user`); JWT expiry is checked on load.
 - `src/components/ProtectedRoute.tsx`: role gate; other roles see a 403 page.
 - `src/types/index.ts`: API shapes, including the small-cohort contract (`suppressed`, `minCohortSize`, nullable fields).
