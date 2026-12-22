@@ -241,7 +241,8 @@ test.describe("no per-student data", () => {
     for (const s of LEAKS) expect(lines.join("\n")).not.toContain(s);
 
     // The portal asks for aggregates only: no student endpoint is ever called.
-    expect(api.calls.filter((c) => c !== "GET /university/metrics")).toEqual([]);
+    // The staff notice check (GET /university/me/notice) carries no student data.
+    expect(api.calls.filter((c) => c !== "GET /university/metrics" && c !== "GET /university/me/notice")).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
 });
